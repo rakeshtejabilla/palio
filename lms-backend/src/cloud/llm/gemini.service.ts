@@ -1,4 +1,9 @@
-import { Injectable, Logger, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  BadRequestException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { VertexAI } from '@google-cloud/vertexai';
 
 /**
@@ -7,37 +12,88 @@ import { VertexAI } from '@google-cloud/vertexai';
 @Injectable()
 export class GeminiService {
   private readonly logger = new Logger(GeminiService.name);
-  private vertexAI: VertexAI;
+  private vertexAI?: VertexAI;
   private readonly isLocalServer: boolean;
 
   constructor() {
     this.isLocalServer = process.env.IS_LOCAL_SERVER === 'true';
 
     if (!this.isLocalServer) {
-      this.initializeVertexAI();
+      if (this.getGoogleCloudProject()) {
+        this.initializeVertexAI();
+      } else {
+        this.logger.warn(
+          'GOOGLE_CLOUD_PROJECT is not configured. Gemini (Vertex AI) is disabled; ' +
+            'student analysis will use deterministic fallback summaries.',
+        );
+      }
     }
   }
 
-  private initializeVertexAI() {
+  private getGoogleCloudProject(): string | undefined {
+    const project = process.env.GOOGLE_CLOUD_PROJECT?.trim();
+    return project ? project : undefined;
+  }
+
+  /**
+   * Initializes Vertex AI. Never throws: on failure Gemini stays disabled
+   * and the backend keeps running.
+   */
+  private initializeVertexAI(): boolean {
+    const project = this.getGoogleCloudProject();
+    if (!project) {
+      return false;
+    }
+
     try {
       this.vertexAI = new VertexAI({
-        project: process.env.GOOGLE_CLOUD_PROJECT,
+        project,
         location: process.env.GOOGLE_CLOUD_REGION || 'us-east1',
         googleAuthOptions: {
           keyFilename: process.env.GOOGLE_AUTH_KEY_FILE,
         },
       });
+      this.logger.log('Vertex AI initialized');
+      return true;
     } catch (error) {
-      this.logger.error(`Failed to initialize Vertex AI: ${error.message}`);
-      throw error;
+      this.vertexAI = undefined;
+      this.logger.error(
+        `Failed to initialize Vertex AI, continuing without Gemini: ${error.message}`,
+      );
+      return false;
     }
+  }
+
+  /**
+   * Returns the Vertex AI client, lazily (re)trying initialization if it is
+   * not yet available, or undefined when Vertex AI is not configured.
+   */
+  private getVertexAI(): VertexAI | undefined {
+    if (this.isLocalServer) {
+      return undefined;
+    }
+    if (!this.vertexAI) {
+      this.initializeVertexAI();
+    }
+    return this.vertexAI;
+  }
+
+  private requireVertexAI(): VertexAI {
+    const vertexAI = this.getVertexAI();
+    if (!vertexAI) {
+      throw new ServiceUnavailableException(
+        'Google Vertex AI is not configured. Set GOOGLE_CLOUD_PROJECT (and valid Google Cloud credentials) to enable Gemini.',
+      );
+    }
+    return vertexAI;
   }
 
   async testConnection(): Promise<string> {
     this.preventInLocalMode();
+    const vertexAI = this.requireVertexAI();
 
     try {
-      const model = this.vertexAI.getGenerativeModel({
+      const model = vertexAI.getGenerativeModel({
         model: 'gemini-2.5-flash',
       });
 
@@ -55,9 +111,10 @@ export class GeminiService {
 
   async analyzeStudentSubmissions(submissionData: any): Promise<any[]> {
     try {
+      const vertexAI = this.getVertexAI();
       const model =
-        !this.isLocalServer && this.vertexAI
-          ? this.vertexAI.getGenerativeModel({
+        !this.isLocalServer && vertexAI
+          ? vertexAI.getGenerativeModel({
               model: 'gemini-2.5-flash',
             })
           : null;
@@ -122,9 +179,10 @@ export class GeminiService {
 
   async generateContent(prompt: string): Promise<string> {
     this.preventInLocalMode();
+    const vertexAI = this.requireVertexAI();
 
     try {
-      const model = this.vertexAI.getGenerativeModel({
+      const model = vertexAI.getGenerativeModel({
         model: 'gemini-2.5-flash',
       });
 
