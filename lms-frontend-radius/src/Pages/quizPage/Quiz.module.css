@@ -1,0 +1,306 @@
+.maincontainer {
+    display: flex;
+    flex-direction: column;
+    /* padding: 0px 20px !important; */
+    padding: 0px 0px 0px 20px !important;
+    /* background-color: #fff; */
+    box-sizing: border-box;
+    /* height: 93vh; */
+    padding: 20px;
+}
+
+.contentContainer {
+    display: flex;
+    flex-direction: row;
+    /* flex: 1; */
+}
+
+.first {
+    display: flex;
+    flex-direction: column; 
+    flex: 6; 
+    width: 100%;
+    padding: 20px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    background-color: #f9f9f9;
+    /* height: 98vh; */
+}
+
+.second {
+    width: 30%;
+    background: #FFFFFF;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    display: flex;
+    flex-direction: column;
+    justify-content: start;
+    gap: 10px;
+    /* flex: 1;
+    overflow: auto; */
+    height: calc(100vh - 60px);
+    /* min-height: 92vh; */
+
+}
+
+
+.difficultyContainer {
+    margin-bottom: 2px;
+}
+
+.difficultyContainer h4 {
+    margin-bottom: 12px;
+    font-size: 14px;
+    color: #333;
+}
+
+.difficultyButtons {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.difficultyBtn {
+    width: 36px;
+    height: 36px;
+    border: 1px solid #E0E0E0;
+    border-radius: 4px;
+    background: #FFFFFF;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.difficultyBtn.active {
+    background: #4a90e2;
+    color: white;
+    border: none;
+}
+
+.difficultyLabels {
+    display: flex;
+    /* justify-content: space-between; */
+    /* padding-right: 40px; */
+    gap: 10px;
+   
+}
+
+.levelLabel {
+    /* flex: 1; */
+    padding: 8px 16px;
+    border: 1px solid #E0E0E0;
+    border-radius: 4px;
+    background: #FFFFFF;
+    color: #333;
+    text-transform: none;
+    /* min-width: 80px; */
+    /* width: 190px; */
+    width: 90px;
+}
+
+.levelLabel.active {
+    background: #4a90e2;
+    color: white;
+    border-color: #4a90e2;
+}
+
+.levelLabel:hover {
+    background: #fff3eb;
+    border-color: #4a90e2;
+    color: #4a90e2;
+}
+
+.levelLabel.active:hover {
+    background: #4a90e2;
+    color: white;
+}
+
+.selectContainer {
+    margin-bottom: 20px;
+}
+
+.selectContainer h4 {
+    margin-bottom: 8px;
+    font-size: 14px;
+    color: #333;
+}
+
+.selectField {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #E0E0E0;
+    border-radius: 4px;
+    background: #FFFFFF;
+    color: #666;
+    font-size: 14px;
+}
+
+.buttonGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.actionButton {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #E0E0E0;
+    border-radius: 4px !important;
+    background: #FFFFFF;
+    color: #333;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+}
+
+.bottomButtons {
+    display: flex;
+    gap: 22px;
+}
+
+.saveButton, .resetButton, .cancelButton {
+    /* flex: 1; */
+    padding: 8px 16px;
+    border-radius: 4px;
+    border: none;
+    cursor: pointer;
+    font-size: 14px;
+    /* width: 18%; */
+    width: 120px;
+    /* min-width: 120; */
+
+}
+
+.saveButton {
+    background: #4a90e2;
+    color: white;
+}
+
+.resetButton {
+    background: #FFFFFF;
+    border: 1px solid #E0E0E0;
+    color: #333;
+}
+
+.cancelButton {
+    background: #FFFFFF;
+    border-radius: 5px !important;
+    border: 1px solid #E0E0E0;
+    color: #333;
+}
+
+.question{
+        display: flex;
+        align-items: start;
+        height: 80px;
+        width: 922px;
+        font-Family: Poppins;
+        font-weight: 500;
+        font-size: 24px;
+        padding: 10px;
+        line-height: 1.5;
+        resize: none;
+        box-sizing: border-box;
+        border-radius: 10px;
+}
+.optionscontainer{
+    display: flex;
+    flex-direction:column;
+    gap:20px
+}
+.options{
+    height: 60px;
+    width: 622px;
+    font-Family: Poppins;
+    font-weight: 500;
+    font-size: 24px;
+    padding: 10px;
+    line-height: 1.5;
+    resize: none;
+    box-sizing: border-box;
+    border-radius: 10px; 
+    display: flex;
+   
+}
+
+.AddOptions{
+    
+        width: 147px;
+        height: 45px;
+        margin-top: 15px;
+        color: #525355;
+        font-size: 20px;
+        font-weight: bold;
+        text-align: center;
+        background-color: #F8F8F8;
+        border: 1px solid #DADADA;
+        border-Radius: 5px;
+        display: flex;
+        align-items: center;
+        justify-Content: center;
+        cursor: pointer;
+      }
+.Difficulty{
+        display:flex;
+        justify-content: start;
+        gap: 68px;
+        height: 35px;
+        /* width: 45px; */
+        margin-top: 15px;
+        font-Size:20px;
+        
+           }
+.Topic{
+        display:flex;
+        justify-content: start;
+        gap: 20px;
+        }
+        .numbers{
+            
+                width: 30px;
+                height: 30px; 
+                display: flex;
+                align-items: center; 
+                justify-content: center; 
+                border: 1px solid #000;
+                border-radius: 5px; 
+                background-color: #f0f0f0;
+                font-size: 16px;
+                font-weight: bold;
+                color: #4a90e2;
+              
+        }
+
+        .SeduleButton{
+            
+                display: flex;
+                min-width: 400px;
+                width: 100%;
+                height: 50px;
+                font-size: 18px;
+                font-weight: bold;
+                border: 1px solid #ccc;
+                border-radius: 5px;
+                background-color: #4a90e2;
+                color: #FFFFFF;
+                cursor: pointer;
+                flex-direction: column; 
+                justify-content: flex-end; 
+              
+        }
+
+        .Buttons{
+           width: 95px;
+           height: 45px; 
+           font-size: 18px;
+           font-weight: bold;
+           border: 1px solid #ccc;
+           border-radius: 5px;
+           
+           color: #FFFFFF;
+           cursor: pointer;
+        }

@@ -1,0 +1,171 @@
+.headerContainer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 20px;
+    background-color: #ffffff;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.leftSection {
+    display: flex;
+    align-items: center;
+    /* gap: 24px; */
+}
+
+.backButton {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: none;
+    background: none;
+    color: #666;
+    cursor: pointer;
+    font-size: 14px;
+    padding: 0;
+}
+
+.backButton svg {
+    font-size: 20px;
+}
+
+.titleSection {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.titleSection h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 500;
+    color: #333;
+}
+
+.titleActions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.cloudIcon {
+    color: #666;
+    font-size: 20px;
+}
+
+.dropdownArrow {
+    color: #666;
+    font-size: 12px;
+}
+
+.rightSection {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.userProfile {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background-color: #f0f0f0;
+    overflow: hidden;
+}
+
+.profileIcon {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #666;
+}
+
+.settingsButton {
+    width: 32px;
+    height: 32px;
+    border: none;
+    background: none;
+    color: #666;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+}
+
+.settingsButton:hover {
+    background-color: #f5f5f5;
+}
+
+.previewButton {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    background-color: #ffffff;
+    color: #333;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.previewButton svg {
+    font-size: 18px;
+}
+
+.publishButton {
+    padding: 8px 24px;
+    border: none;
+    border-radius: 4px;
+    background-color: #4a90e2;
+    color: #ffffff;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.publishButton:hover {
+    background-color: #e65c00;
+}
+
+.notificationIcon {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #666;
+}
+
+/* Mobile Styles */
+@media (max-width: 768px) {
+    .headerContainer {
+        padding: 8px 16px;
+    }
+
+    .leftSection {
+        gap: 12px;
+    }
+
+    .titleSection h3 {
+        font-size: 14px;
+    }
+
+    .rightSection {
+        gap: 8px;
+    }
+
+    .publishButton {
+        padding: 6px 16px;
+        font-size: 12px;
+    }
+
+    .cloudIcon {
+        font-size: 16px;
+    }
+
+    .dropdownArrow {
+        font-size: 10px;
+    }
+} 

@@ -1,0 +1,14 @@
+.dashboard_content_mgmnt_conatiner {
+  color: white;
+  gap: 10px;
+  border-radius: 10px;
+  background-image: url('/src/assets/MyCoursesChildSm.png');
+  background-size: cover;
+  height: 250px;
+}
+
+.dashboard_content_gradient_conatiner {
+  gap: 10px;
+  border-radius: 10px;
+  height: 250px;
+}

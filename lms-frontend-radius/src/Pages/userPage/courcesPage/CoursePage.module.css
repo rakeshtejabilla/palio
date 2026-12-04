@@ -1,0 +1,25 @@
+.cousepage_main_container{
+    width: 100%;
+    
+}
+.cousepage_container{
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    
+}
+.course_container{
+    padding: 20px 20px 20px 20px;
+    display: flex;
+    gap: 30px;
+}
+.course_view_div{
+    width: 100%;
+
+}
+
+/* .course_All_div{
+    display: flex;
+    gap: 50px;
+    flex-wrap: wrap;
+} */

@@ -1,0 +1,304 @@
+import { cloudAxiosInstance } from '../cloudMiddleware';
+import axios from 'axios';
+import {
+  getCloudClassesQuery,
+  getCloudSubjectsQuery,
+  getCloudTopicsQuery,
+  getCloudSubTopicsQuery,
+  getCloudDeepTopicsQuery,
+  getCloudPracticeQuestionsQuery,
+  createCloudClassMutation,
+  createCloudSubjectMutation,
+  createCloudTopicMutation,
+  createCloudSubTopicMutation,
+  createCloudDeepTopicMutation,
+  allocateSubjectsToSchoolMutation,
+  allocateClassesToSchoolMutation,
+  removeSubjectFromSchoolMutation,
+  removeClassFromSchoolMutation,
+  getSchoolAllocatedClassesQuery,
+  getAllSchoolClassAllocationsQuery,
+  getSchoolAllocatedSubjectsQuery,
+  getAllSchoolAllocationsQuery,
+} from '../../queries/cloudCurriculumQuery';
+
+export const getCloudClassesAPI = async () => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: getCloudClassesQuery(),
+  });
+  return data;
+};
+
+export const getCloudSubjectsAPI = async (classId) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: getCloudSubjectsQuery(classId),
+  });
+  return data;
+};
+
+export const getCloudTopicsAPI = async (subjectId) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: getCloudTopicsQuery(subjectId),
+  });
+  return data;
+};
+
+export const getCloudSubTopicsAPI = async (topicId) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: getCloudSubTopicsQuery(topicId),
+  });
+  return data;
+};
+
+export const getCloudDeepTopicsAPI = async (subTopicId) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: getCloudDeepTopicsQuery(subTopicId),
+  });
+  return data;
+};
+
+export const getCloudPracticeQuestionsAPI = async (deepTopicId) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: getCloudPracticeQuestionsQuery(deepTopicId),
+  });
+  return data;
+};
+
+export const createCloudClassAPI = async (name) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: createCloudClassMutation(name),
+  });
+  return data;
+};
+
+export const createCloudSubjectAPI = async (class_id, name) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: createCloudSubjectMutation(class_id, name),
+  });
+  return data;
+};
+
+export const createCloudTopicAPI = async (subject_id, name) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: createCloudTopicMutation(subject_id, name),
+  });
+  return data;
+};
+
+export const createCloudSubTopicAPI = async (topic_id, name) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: createCloudSubTopicMutation(topic_id, name),
+  });
+  return data;
+};
+
+export const createCloudDeepTopicAPI = async (sub_topic_id, name, simulation_url) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: createCloudDeepTopicMutation(sub_topic_id, name, simulation_url),
+  });
+  return data;
+};
+
+export const bulkCreateCloudQuestionsAPI = async (questions) => {
+  const token = window.localStorage.getItem('token');
+  const mutation = `
+    mutation BulkCreateQuestions($input: BulkCreateCloudPracticeQuestionsInput!) {
+      bulkCreateCloudPracticeQuestions(input: $input) {
+        id: practice_question_id
+        question
+        difficulty_level
+      }
+    }
+  `;
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: mutation,
+    variables: {
+      input: { questions },
+    },
+  });
+  return data;
+};
+
+export const allocateSubjectsToSchoolAPI = async (school_id, subject_ids) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: allocateSubjectsToSchoolMutation(school_id, subject_ids),
+  });
+  return data;
+};
+
+export const allocateClassesToSchoolAPI = async (school_id, class_ids) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: allocateClassesToSchoolMutation(school_id, class_ids),
+  });
+  return data;
+};
+
+export const removeSubjectFromSchoolAPI = async (school_id, subject_id) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: removeSubjectFromSchoolMutation(school_id, subject_id),
+  });
+  return data;
+};
+
+export const removeClassFromSchoolAPI = async (school_id, class_id) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: removeClassFromSchoolMutation(school_id, class_id),
+  });
+  return data;
+};
+
+export const getSchoolAllocatedClassesAPI = async (schoolId) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: getSchoolAllocatedClassesQuery(schoolId),
+  });
+  return data;
+};
+
+export const getAllSchoolClassAllocationsAPI = async () => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: getAllSchoolClassAllocationsQuery(),
+  });
+  return data;
+};
+
+export const getSchoolAllocatedSubjectsAPI = async (schoolId) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: getSchoolAllocatedSubjectsQuery(schoolId),
+  });
+  return data;
+};
+
+export const getAllSchoolAllocationsAPI = async () => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: getAllSchoolAllocationsQuery(),
+  });
+  return data;
+};
+
+export const uploadCloudSimulationAPI = async (deepTopicId, file) => {
+  const token = window.localStorage.getItem('token');
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('deep_topic_id', deepTopicId);
+
+  const baseUrl = import.meta.env.VITE_LLM_BACKEND_FETCH_BASE_URL || 'http://localhost:3500';
+  const { data } = await axios.post(`${baseUrl}/cloud/files/upload-simulation`, formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  return data;
+};
+
+export const deleteCloudSimulationAPI = async (deepTopicId, simulationUrl) => {
+  const token = window.localStorage.getItem('token');
+  const baseUrl = import.meta.env.VITE_LLM_BACKEND_FETCH_BASE_URL || 'http://localhost:3500';
+  const { data } = await axios.post(
+    `${baseUrl}/cloud/files/delete-simulation`,
+    { deep_topic_id: String(deepTopicId), simulation_url: simulationUrl || '' },
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+  return data;
+};
+
+export const deleteCloudClassAPI = async (id) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: `mutation { deleteCloudClass(id: ${id}) }`,
+  });
+  return data;
+};
+
+export const deleteCloudSubjectAPI = async (id) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: `mutation { deleteCloudSubject(id: ${id}) }`,
+  });
+  return data;
+};
+
+export const deleteCloudTopicAPI = async (id) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: `mutation { deleteCloudTopic(id: ${id}) }`,
+  });
+  return data;
+};
+
+export const deleteCloudSubTopicAPI = async (id) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: `mutation { deleteCloudSubTopic(id: ${id}) }`,
+  });
+  return data;
+};
+
+export const deleteCloudDeepTopicAPI = async (id) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: `mutation { deleteCloudDeepTopic(id: ${id}) }`,
+  });
+  return data;
+};
+
+export const deleteCloudPracticeQuestionAPI = async (id) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: `mutation { deleteCloudPracticeQuestion(id: ${id}) }`,
+  });
+  return data;
+};
+
+export const updateCloudClassAPI = async (id, name) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: `mutation { updateCloudClass(id: ${id}, name: "${name}") { id: class_id name } }`,
+  });
+  return data;
+};
+
+export const updateCloudSubjectAPI = async (id, name) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: `mutation { updateCloudSubject(id: ${id}, name: "${name}") { id: subject_id name } }`,
+  });
+  return data;
+};
+
+export const updateCloudTopicAPI = async (id, name) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: `mutation { updateCloudTopic(id: ${id}, name: "${name}") { id: topic_id name } }`,
+  });
+  return data;
+};
+
+export const updateCloudSubTopicAPI = async (id, name) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: `mutation { updateCloudSubTopic(id: ${id}, name: "${name}") { id: sub_topic_id name } }`,
+  });
+  return data;
+};
+
+export const updateCloudDeepTopicAPI = async (id, name) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: `mutation { updateCloudDeepTopic(id: ${id}, name: "${name}") { id: deep_topic_id name } }`,
+  });
+  return data;
+};
+
+export const createCloudPracticeQuestionAPI = async (input) => {
+  const query = `
+    mutation CreateQuestion($input: CreateCloudPracticeQuestionInput!) {
+      createCloudPracticeQuestion(input: $input) {
+        id: practice_question_id
+        deep_topic_id
+        question
+        options
+        answer
+        difficulty_level
+      }
+    }
+  `;
+  const { data } = await cloudAxiosInstance.post('/', {
+    query,
+    variables: { input },
+  });
+  return data;
+};

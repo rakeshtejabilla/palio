@@ -1,0 +1,20 @@
+.homepage_detail_mian_conatiner {
+  display: flex;
+  justify-content: center;
+  padding: 20px;
+}
+.homepage_detail_conatiner {
+  padding: 30px 30px;
+  gap: 40px;
+  background-color: white;
+  border-radius: 50px;
+}
+.homepage_detail_textcontent {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+/* .homepage_detail_img {
+
+} */

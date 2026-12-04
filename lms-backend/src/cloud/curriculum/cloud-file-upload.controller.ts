@@ -1,0 +1,122 @@
+import {
+  Controller,
+  Post,
+  UploadedFile,
+  UseInterceptors,
+  Body,
+  UseGuards,
+  BadRequestException,
+  Req,
+} from '@nestjs/common';
+import { Request } from 'express';
+import { FileInterceptor } from '@nestjs/platform-express';
+import * as path from 'path';
+import * as fs from 'fs';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/guards/roles.decorator';
+import { CloudCurriculumService } from './curriculum.service';
+
+const uploadsBaseDir =
+  process.env.UPLOADS_DIRECTORY || path.join(__dirname, '../../../../uploads');
+
+@Controller('cloud/files')
+export class CloudFileUploadController {
+  constructor(private readonly curriculumService: CloudCurriculumService) {}
+
+  @Post('upload-simulation')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('superadmin')
+  @UseInterceptors(FileInterceptor('file'))
+  async uploadSimulation(
+    @UploadedFile() file: Express.Multer.File,
+    @Body('deep_topic_id') deepTopicId: string,
+    @Req() req: Request,
+  ): Promise<any> {
+    if (!deepTopicId) {
+      throw new BadRequestException('deep_topic_id is required');
+    }
+    if (!file) {
+      throw new BadRequestException('File is required');
+    }
+
+    const numericId = parseInt(deepTopicId, 10);
+    const originalName = file.originalname || 'file';
+    const ext = path.extname(originalName).toLowerCase();
+
+    // Determine whether this is a video or simulation (HTML)
+    const videoExtensions = ['.mp4', '.webm', '.ogg', '.mov', '.mkv', '.avi'];
+    const isVideo =
+      videoExtensions.includes(ext) ||
+      (file.mimetype && file.mimetype.startsWith('video/'));
+
+    const subfolder = isVideo ? 'videos' : 'simulations';
+    const targetDir = path.join(uploadsBaseDir, subfolder);
+
+    if (!fs.existsSync(targetDir)) {
+      fs.mkdirSync(targetDir, { recursive: true });
+    }
+
+    // Generate safe clean filename: <deep_topic_id>_<timestamp>_<clean_filename>
+    const sanitizedName = originalName.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const fileName = `${numericId}_${Date.now()}_${sanitizedName}`;
+    const filePath = path.join(targetDir, fileName);
+
+    // Write single file
+    fs.writeFileSync(filePath, file.buffer);
+
+    const simulationUrl = `/uploads/${subfolder}/${fileName}`;
+
+    // Automatically update deep topic record
+    await this.curriculumService.updateDeepTopicSimulation(
+      numericId,
+      simulationUrl,
+    );
+
+    return {
+      success: true,
+      message: `${isVideo ? 'Video' : 'Simulation'} uploaded and linked successfully`,
+      deep_topic_id: numericId,
+      simulation_url: simulationUrl,
+      file_type: isVideo ? 'video' : 'simulation',
+    };
+  }
+
+  @Post('delete-simulation')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('superadmin')
+  async deleteSimulation(
+    @Body('deep_topic_id') deepTopicId: string,
+    @Body('simulation_url') simulationUrl?: string,
+  ): Promise<any> {
+    if (!deepTopicId) {
+      throw new BadRequestException('deep_topic_id is required');
+    }
+    const numericId = parseInt(deepTopicId, 10);
+
+    // Delete the actual file from disk if URL is provided
+    if (simulationUrl) {
+      try {
+        // simulationUrl is like /uploads/videos/3_123_file.mp4 or /uploads/simulations/3_123_file.html
+        // Strip leading slash and resolve against uploadsBaseDir parent
+        const relativePath = simulationUrl.replace(/^\/uploads\//, '');
+        const filePath = path.join(uploadsBaseDir, relativePath);
+        if (fs.existsSync(filePath)) {
+          fs.unlinkSync(filePath);
+        }
+      } catch (err) {
+        // Log but don't fail – DB record still gets cleared
+        console.warn(`Failed to delete file for deep topic ${numericId}:`, err.message);
+      }
+    }
+
+    // Clear simulation_url in DB
+    await this.curriculumService.updateDeepTopicSimulation(numericId, null);
+
+    return {
+      success: true,
+      message: 'Simulation removed successfully',
+      deep_topic_id: numericId,
+    };
+  }
+}

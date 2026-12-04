@@ -1,0 +1,16 @@
+import { registerEnumType } from '@nestjs/graphql';
+
+export enum SyncEntity {
+  USERS = 'USERS',
+  SCHOOLS = 'SCHOOLS',
+  BATCHES = 'BATCHES',
+  USER_CLASS_ENROLLMENTS = 'USER_CLASS_ENROLLMENTS',
+  USER_BATCH_ENROLLMENTS = 'USER_BATCH_ENROLLMENTS',
+  USER_QUESTION_STATS = 'USER_QUESTION_STATS',
+  USER_DEEP_TOPIC_SUMMARY = 'USER_DEEP_TOPIC_SUMMARY',
+  CURRICULUM = 'CURRICULUM',
+}
+
+registerEnumType(SyncEntity, {
+  name: 'SyncEntity',
+});

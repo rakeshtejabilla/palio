@@ -1,0 +1,43 @@
+.dashboard_main_conatiner {
+  display: flex;
+  justify-content: center;
+  padding: 15px 0px;
+  min-height: 80vh;
+}
+
+.dashboard_menu_conatiner {
+  padding: 10px 10px;
+  gap: 10px;
+  border-radius: 10px;
+}
+
+.dashboard_main_menu_container {
+  /* display: flex; */
+  height: fit-content;
+}
+
+.main_menu_heading {
+  display: none;
+}
+
+@media screen and (min-width: 768px) {
+  .dashboard_menu_conatiner {
+    background-color: white;
+  }
+
+  .main_menu_heading {
+    display: block;
+  }
+
+  .dashboard_main_menu_container {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.dashboard_student_report_mgmnt_conatiner {
+  padding: 20px 20px;
+  gap: 10px;
+  background-color: white;
+  border-radius: 50px;
+}

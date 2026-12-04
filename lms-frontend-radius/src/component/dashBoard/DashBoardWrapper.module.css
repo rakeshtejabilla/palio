@@ -1,0 +1,32 @@
+.dashboard_main_conatiner {
+  display: flex;
+  justify-content: left;
+  height: calc(100vh - 65px);
+  /* padding: 20px; */
+  /* border: "1px solid #000"; */
+  /* min-height: 60vh; */
+}
+
+/* .dashboard_full_container {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 240px 1fr;
+  background-color: blue;
+  grid-template-columns: 200px calc(100vw-200px);
+} */
+
+.dashboard_menu_conatiner {
+  padding: 0px 10px;
+  gap: 10px;
+  /* min-height: calc(100vh - 65px); */
+  height: 100%;
+  background-color: white;
+  /* border-radius: 10px; */
+  /* min-height: 80vh; */
+}
+
+@media screen and (min-width: 900px) {
+  .dashboard_menu_conatiner {
+    /* height: calc(100vh - 65px); */
+  }
+}

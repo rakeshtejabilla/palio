@@ -1,0 +1,20 @@
+.dashboard_main_conatiner {
+  display: flex;
+  justify-content: left;
+  height: calc(100vh - 65px);
+}
+
+.dashboard_menu_conatiner {
+  padding: 0px 10px;
+  gap: 10px;
+  height: 100%;
+  background-color: white;
+  border-top: 1px solid #e0e0e0;
+  border-right: 1px solid #e0e0e0;
+  min-width: 260px;
+}
+
+.dashboard_content_container {
+  flex: 1;
+  overflow-y: auto;
+}

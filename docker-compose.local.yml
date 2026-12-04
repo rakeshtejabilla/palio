@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: palio-local-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PG_LOCAL_DB_USER:-lmsuser}
+      POSTGRES_PASSWORD: ${PG_LOCAL_DB_PASSWORD:-lmspassword}
+      POSTGRES_DB: ${PG_LOCAL_DB_NAME:-palio_local}
+    volumes:
+      - palio_local_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_LOCAL_DB_USER:-lmsuser} -d ${PG_LOCAL_DB_NAME:-palio_local}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./lms-backend
+      dockerfile: Dockerfile
+    container_name: palio-local-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - ./lms-backend/.env
+    environment:
+      NODE_ENV: production
+      IS_LOCAL_SERVER: "true"
+      SERVER_PORT: "3502"
+      PG_LOCAL_HOST: postgres
+      PG_LOCAL_DB_PORT: "5432"
+      UPLOADS_DIRECTORY: /app/uploads
+    volumes:
+      - palio_local_uploads:/app/uploads
+    ports:
+      - "3502:3502"
+
+  frontend:
+    build:
+      context: ./lms-frontend-radius
+      dockerfile: Dockerfile
+      args:
+        VITE_LLM_BACKEND_BASE_URL: ${VITE_LLM_BACKEND_BASE_URL:-http://localhost:3502/graphql}
+        VITE_LLM_CLOUD_BACKEND_BASE_URL: ${VITE_LLM_CLOUD_BACKEND_BASE_URL:-https://api.your-domain.com/graphql}
+        VITE_LLM_BACKEND_BASE_URL_REST: ${VITE_LLM_BACKEND_BASE_URL_REST:-http://localhost:3502}
+        VITE_LLM_BACKEND_FETCH_BASE_URL: ${VITE_LLM_BACKEND_FETCH_BASE_URL:-http://localhost:3502}
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3502}
+    container_name: palio-local-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+
+volumes:
+  palio_local_pgdata:
+  palio_local_uploads:

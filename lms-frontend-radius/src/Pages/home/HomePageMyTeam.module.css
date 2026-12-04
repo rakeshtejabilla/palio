@@ -1,0 +1,18 @@
+.myteam_main_conatiner{
+    display: flex;
+    justify-content: center;
+    padding: 20px;
+
+}
+.myteam_conatiner{
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background-color: white;
+    padding: 30px 40px;
+    gap: 20px;
+    border-radius: 50px;
+}
+/* .myTeam_Heading{
+
+} */

@@ -1,0 +1,11 @@
+.dashboard_main_container{
+ height: calc(100vh - 65px);
+}
+
+
+.dashboard_admin_report_mgmnt_conatiner {
+  padding: 20px 20px;
+  gap: 10px;
+  /* background-color: white; */
+  /* border-radius: 10px; */
+}

@@ -1,0 +1,19 @@
+.allCourses_main_container {
+  display: flex;
+  justify-content: center;
+  padding: 30px;
+}
+
+.allcourses_container {
+  padding: 50px;
+  background-color: white;
+  /* border-radius: 10px; */
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+.dashboard_allCourses_main_container{
+  display: flex;
+  justify-content: center;
+}

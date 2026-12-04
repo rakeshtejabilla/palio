@@ -1,0 +1,48 @@
+.homepage_intro_main_container {
+  display: flex;
+  justify-content: center;
+  padding: 20px;
+}
+.homepage_intro_container {
+  padding: 30px 30px;
+  background-color: white;
+  border-radius: 16px;
+  /* box-shadow: 5; */
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+.homepage_title_box {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 0px;
+}
+.homepage_KnowMoreButton {
+  display: flex;
+  gap: 20px;
+}
+.homepageintro_phots {
+  display: flex;
+  justify-content: space-evenly;
+  gap: 20px;
+}
+
+.hide_img{
+    display: block;
+  }
+
+.block_img{
+  height: 100%;
+  width: 100%;
+}
+
+@media screen and (min-width: 2100px) {
+  .hide_img{
+    display: none;
+  }
+
+  .block_img{
+    width: 70vw;
+  }
+}

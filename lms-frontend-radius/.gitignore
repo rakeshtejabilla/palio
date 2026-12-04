@@ -1,0 +1,25 @@
+# Node.js dependencies
+node_modules/
+
+# Vite dependencies
+.vite/
+
+# Logs
+logs/
+*.log
+
+# Environment variables
+.env
+
+# Build output
+dist/
+build/
+
+# IDE and OS files
+.vscode/
+*.DS_Store
+*.swp
+
+#Build files
+/public/content
+/public/videos

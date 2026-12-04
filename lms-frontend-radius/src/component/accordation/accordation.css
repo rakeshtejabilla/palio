@@ -1,0 +1,12 @@
+.custom-hover-card:hover{
+  transform: translateY(-5px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+  border-radius: 8px;
+  border: 1px solid #4a90e2;
+}
+.custom-hover-card{
+  cursor: pointer;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  background-color: #f7f7f7;
+  padding: 5px;
+}

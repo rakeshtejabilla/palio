@@ -1,0 +1,330 @@
+[
+  {
+    "id": 1,
+    "question": "Which of the following is a mutable data type in Python?",
+    "options": ["List", "Tuple", "String", "Integer"],
+    "answer": "List"
+  },
+  {
+    "id": 2,
+    "question": "What is the capital of France?",
+    "options": ["Berlin", "Madrid", "Paris", "Lisbon"],
+    "answer": "Paris"
+  },
+  {
+    "id": 3,
+    "question": "Which programming language is known as the backbone of web development?",
+    "options": ["Python", "JavaScript", "C++", "Java"],
+    "answer": "JavaScript"
+  },
+  {
+    "id": 4,
+    "question": "What does HTML stand for?",
+    "options": [
+      "Hyperlinks and Text Markup Language",
+      "Hyper Text Markup Language",
+      "Home Tool Markup Language",
+      "Hyperlinking Tool for Markup Language"
+    ],
+    "answer": "Hyper Text Markup Language"
+  },
+  {
+    "id": 5,
+    "question": "Which company developed the React library?",
+    "options": ["Facebook", "Google", "Microsoft", "Apple"],
+    "answer": "Facebook"
+  },
+  {
+    "id": 6,
+    "question": "What is the output of `print(2 ** 3)` in Python?",
+    "options": ["6", "8", "9", "16"],
+    "answer": "8"
+  },
+  {
+    "id": 7,
+    "question": "Explain the difference between a list and a tuple in Python.Explain the difference between a list and a tuple in Python Explain the difference between a list and a tuple in Python.Explain the difference between a list and a tuple in Python",
+    "options": null,
+    "answer": "Lists are mutable, meaning their elements can be changed after creation, while tuples are immutable and cannot be changed after they are created."
+  },
+  {
+    "id": 8,
+    "question": "Is Python a case-sensitive programming language?",
+    "options": ["True", "False"],
+    "answer": "True"
+  },
+  {
+    "id": 9,
+    "question": "Which of the following is a mutable data type in Python?",
+    "options": ["List", "Tuple", "String", "Integer"],
+    "answer": "List"
+  },
+  {
+    "id": 10,
+    "question": "What is the capital of France?",
+    "options": ["Berlin", "Madrid", "Paris", "Lisbon"],
+    "answer": "Paris"
+  },
+  {
+    "id": 11,
+    "question": "Which programming language is known as the backbone of web development?",
+    "options": ["Python", "JavaScript", "C++", "Java"],
+    "answer": "JavaScript"
+  },
+  {
+    "id": 12,
+    "question": "What does HTML stand for?",
+    "options": [
+      "Hyperlinks and Text Markup Language",
+      "Hyper Text Markup Language",
+      "Home Tool Markup Language",
+      "Hyperlinking Tool for Markup Language"
+    ],
+    "answer": "Hyper Text Markup Language"
+  },
+  {
+    "id": 13,
+    "question": "Which company developed the React library?",
+    "options": ["Facebook", "Google", "Microsoft", "Apple"],
+    "answer": "Facebook"
+  },
+  {
+    "id": 14,
+    "question": "What is the output of `print(2 ** 3)` in Python?",
+    "options": ["6", "8", "9", "16"],
+    "answer": "8"
+  },
+  {
+    "id": 15,
+    "question": "Explain the difference between a list and a tuple in Python.Explain the difference between a list and a tuple in Python Explain the difference between a list and a tuple in Python.Explain the difference between a list and a tuple in Python",
+    "options": null,
+    "answer": "Lists are mutable, meaning their elements can be changed after creation, while tuples are immutable and cannot be changed after they are created."
+  },
+  {
+    "id": 16,
+    "question": "Is Python a case-sensitive programming language?",
+    "options": ["True", "False"],
+    "answer": "True"
+  }
+  ,
+  {
+    "id": 2,
+    "question": "What is the capital of France?",
+    "options": ["Berlin", "Madrid", "Paris", "Lisbon"],
+    "answer": "Paris"
+  },
+  {
+    "id": 3,
+    "question": "Which programming language is known as the backbone of web development?",
+    "options": ["Python", "JavaScript", "C++", "Java"],
+    "answer": "JavaScript"
+  },
+  {
+    "id": 4,
+    "question": "What does HTML stand for?",
+    "options": [
+      "Hyperlinks and Text Markup Language",
+      "Hyper Text Markup Language",
+      "Home Tool Markup Language",
+      "Hyperlinking Tool for Markup Language"
+    ],
+    "answer": "Hyper Text Markup Language"
+  },
+  {
+    "id": 5,
+    "question": "Which company developed the React library?",
+    "options": ["Facebook", "Google", "Microsoft", "Apple"],
+    "answer": "Facebook"
+  },
+  {
+    "id": 6,
+    "question": "What is the output of `print(2 ** 3)` in Python?",
+    "options": ["6", "8", "9", "16"],
+    "answer": "8"
+  },
+  {
+    "id": 7,
+    "question": "Explain the difference between a list and a tuple in Python.Explain the difference between a list and a tuple in Python Explain the difference between a list and a tuple in Python.Explain the difference between a list and a tuple in Python",
+    "options": null,
+    "answer": "Lists are mutable, meaning their elements can be changed after creation, while tuples are immutable and cannot be changed after they are created."
+  },
+  {
+    "id": 8,
+    "question": "Is Python a case-sensitive programming language?",
+    "options": ["True", "False"],
+    "answer": "True"
+  },
+  {
+    "id": 9,
+    "question": "Which of the following is a mutable data type in Python?",
+    "options": ["List", "Tuple", "String", "Integer"],
+    "answer": "List"
+  },
+  {
+    "id": 10,
+    "question": "What is the capital of France?",
+    "options": ["Berlin", "Madrid", "Paris", "Lisbon"],
+    "answer": "Paris"
+  },
+  {
+    "id": 11,
+    "question": "Which programming language is known as the backbone of web development?",
+    "options": ["Python", "JavaScript", "C++", "Java"],
+    "answer": "JavaScript"
+  },
+  {
+    "id": 12,
+    "question": "What does HTML stand for?",
+    "options": [
+      "Hyperlinks and Text Markup Language",
+      "Hyper Text Markup Language",
+      "Home Tool Markup Language",
+      "Hyperlinking Tool for Markup Language"
+    ],
+    "answer": "Hyper Text Markup Language"
+  },
+  {
+    "id": 13,
+    "question": "Which company developed the React library?",
+    "options": ["Facebook", "Google", "Microsoft", "Apple"],
+    "answer": "Facebook"
+  },
+  {
+    "id": 14,
+    "question": "What is the output of `print(2 ** 3)` in Python?",
+    "options": ["6", "8", "9", "16"],
+    "answer": "8"
+  },
+  {
+    "id": 15,
+    "question": "Explain the difference between a list and a tuple in Python.Explain the difference between a list and a tuple in Python Explain the difference between a list and a tuple in Python.Explain the difference between a list and a tuple in Python",
+    "options": null,
+    "answer": "Lists are mutable, meaning their elements can be changed after creation, while tuples are immutable and cannot be changed after they are created."
+  },
+  {
+    "id": 16,
+    "question": "Is Python a case-sensitive programming language?",
+    "options": ["True", "False"],
+    "answer": "True"
+  }
+  ,
+  {
+    "id": 2,
+    "question": "What is the capital of France?",
+    "options": ["Berlin", "Madrid", "Paris", "Lisbon"],
+    "answer": "Paris"
+  },
+  {
+    "id": 3,
+    "question": "Which programming language is known as the backbone of web development?",
+    "options": ["Python", "JavaScript", "C++", "Java"],
+    "answer": "JavaScript"
+  },
+  {
+    "id": 4,
+    "question": "What does HTML stand for?",
+    "options": [
+      "Hyperlinks and Text Markup Language",
+      "Hyper Text Markup Language",
+      "Home Tool Markup Language",
+      "Hyperlinking Tool for Markup Language"
+    ],
+    "answer": "Hyper Text Markup Language"
+  },
+  {
+    "id": 5,
+    "question": "Which company developed the React library?",
+    "options": ["Facebook", "Google", "Microsoft", "Apple"],
+    "answer": "Facebook"
+  },
+  {
+    "id": 6,
+    "question": "What is the output of `print(2 ** 3)` in Python?",
+    "options": ["6", "8", "9", "16"],
+    "answer": "8"
+  },
+  {
+    "id": 7,
+    "question": "Explain the difference between a list and a tuple in Python.Explain the difference between a list and a tuple in Python Explain the difference between a list and a tuple in Python.Explain the difference between a list and a tuple in Python",
+    "options": null,
+    "answer": "Lists are mutable, meaning their elements can be changed after creation, while tuples are immutable and cannot be changed after they are created."
+  },
+  {
+    "id": 8,
+    "question": "Is Python a case-sensitive programming language?",
+    "options": ["True", "False"],
+    "answer": "True"
+  },
+  {
+    "id": 9,
+    "question": "Which of the following is a mutable data type in Python?",
+    "options": ["List", "Tuple", "String", "Integer"],
+    "answer": "List"
+  },
+  {
+    "id": 10,
+    "question": "What is the capital of France?",
+    "options": ["Berlin", "Madrid", "Paris", "Lisbon"],
+    "answer": "Paris"
+  },
+  {
+    "id": 11,
+    "question": "Which programming language is known as the backbone of web development?",
+    "options": ["Python", "JavaScript", "C++", "Java"],
+    "answer": "JavaScript"
+  },
+  {
+    "id": 12,
+    "question": "What does HTML stand for?",
+    "options": [
+      "Hyperlinks and Text Markup Language",
+      "Hyper Text Markup Language",
+      "Home Tool Markup Language",
+      "Hyperlinking Tool for Markup Language"
+    ],
+    "answer": "Hyper Text Markup Language"
+  },
+  {
+    "id": 13,
+    "question": "Which company developed the React library?",
+    "options": ["Facebook", "Google", "Microsoft", "Apple"],
+    "answer": "Facebook"
+  },
+  {
+    "id": 14,
+    "question": "What is the output of `print(2 ** 3)` in Python?",
+    "options": ["6", "8", "9", "16"],
+    "answer": "8"
+  },
+  {
+    "id": 15,
+    "question": "Explain the difference between a list and a tuple in Python.Explain the difference between a list and a tuple in Python Explain the difference between a list and a tuple in Python.Explain the difference between a list and a tuple in Python",
+    "options": null,
+    "answer": "Lists are mutable, meaning their elements can be changed after creation, while tuples are immutable and cannot be changed after they are created."
+  },
+  {
+    "id": 16,
+    "question": "Is Python a case-sensitive programming language?",
+    "options": ["True", "False"],
+    "answer": "True"
+  },
+  {
+    "id": 13,
+    "question": "Which company developed the React library?",
+    "options": ["Facebook", "Google", "Microsoft", "Apple"],
+    "answer": "Facebook"
+  },
+  {
+    "id": 14,
+    "question": "What is the output of `print(2 ** 3)` in Python?",
+    "options": ["6", "8", "9", "16"],
+    "answer": "8"
+  },
+  {
+    "id": 15,
+    "question": "Explain the difference between a list and a tuple in Python.Explain the difference between a list and a tuple in Python Explain the difference between a list and a tuple in Python.Explain the difference between a list and a tuple in Python",
+    "options": null,
+    "answer": "Lists are mutable, meaning their elements can be changed after creation, while tuples are immutable and cannot be changed after they are created."
+  }
+  
+ 
+]

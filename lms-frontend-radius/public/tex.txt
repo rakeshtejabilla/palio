@@ -1,0 +1,602 @@
+[
+  {
+    "id": 1,
+    "question": "Solve for x: $3x - 7 = 14$",
+    "options": {
+      "a": "$x = 5$",
+      "b": "$x = 7$",
+      "c": "$x = 9$",
+      "d": "$x = 11$"
+    },
+    "answer": "$x = 7$",
+    "solution": "To solve for x: $3x - 7 = 14$ Add 7 to both sides: $3x = 21$ Divide both sides by 3: $x = 7$"
+  },
+  {
+    "id": 2,
+    "question": "Factor the quadratic: $x^2 + 6x + 8$",
+    "options": {
+      "a": "$(x+2)(x+4)$",
+      "b": "$(x+1)(x+8)$",
+      "c": "$(x+3)(x+3)$",
+      "d": "$(x+2)(x+6)$"
+    },
+    "answer": "$(x+2)(x+4)$",
+    "solution": "Find two numbers that multiply to 8 and add to 6: $x^2 + 6x + 8 = (x+2)(x+4)$"
+  },
+  {
+    "id": 3,
+    "question": "Simplify: $\\frac{3x^2y^3}{6xy^2}$",
+    "options": {
+      "a": "$\\frac{x}{2y}$",
+      "b": "$\\frac{xy}{2}$",
+      "c": "$\\frac{x^2y}{2}$",
+      "d": "$\\frac{xy^2}{2}$"
+    },
+    "answer": "$\\frac{xy}{2}$",
+    "solution": "Divide coefficients and subtract exponents: $\\frac{3x^2y^3}{6xy^2} = \\frac{1xy}{2} = \\frac{xy}{2}$"
+  },
+  {
+    "id": 4,
+    "question": "Solve the system: $2x + y = 7$ and $x - y = -1$",
+    "options": {
+      "a": "$x=1, y=5$",
+      "b": "$x=2, y=3$",
+      "c": "$x=3, y=1$",
+      "d": "$x=4, y=-1$"
+    },
+    "answer": "$x=2, y=3$",
+    "solution": "Add the equations: $3x = 6 ⇒ x=2$. Substitute: $2(2)+y=7 ⇒ y=3$"
+  },
+  {
+    "id": 5,
+    "question": "Find the derivative of $f(x) = 3x^4 - 2x^2 + 5$",
+    "options": {
+      "a": "$12x^3 - 4x$",
+      "b": "$3x^3 - 2x$",
+      "c": "$12x^3 - 2x$",
+      "d": "$12x^3 - 4x + 5$"
+    },
+    "answer": "$12x^3 - 4x$",
+    "solution": "Apply power rule to each term: $f'(x) = 4·3x^{4-1} - 2·2x^{2-1} + 0 = 12x^3 - 4x$"
+  },
+  {
+    "id": 6,
+    "question": "Solve for x: $\\log_2(x) = 5$",
+    "options": {
+      "a": "$x=10$",
+      "b": "$x=25$",
+      "c": "$x=32$",
+      "d": "$x=64$"
+    },
+    "answer": "$x=32$",
+    "solution": "Convert from logarithmic to exponential form: $2^5 = x ⇒ x = 32$"
+  },
+  {
+    "id": 7,
+    "question": "Find the area of a circle with radius 5",
+    "options": {
+      "a": "$10π$",
+      "b": "$25π$",
+      "c": "$50π$",
+      "d": "$100π$"
+    },
+    "answer": "$25π$",
+    "solution": "Area formula: $A = πr^2 = π(5)^2 = 25π$"
+  },
+  {
+    "id": 8,
+    "question": "Simplify: $(2x^3)^4$",
+    "options": {
+      "a": "$2x^{12}$",
+      "b": "$8x^7$",
+      "c": "$16x^{12}$",
+      "d": "$16x^7$"
+    },
+    "answer": "$16x^{12}$",
+    "solution": "Apply power of a power: $(2x^3)^4 = 2^4·x^{3·4} = 16x^{12}$"
+  },
+  {
+    "id": 9,
+    "question": "Find the slope of the line through points (2,3) and (4,7)",
+    "options": {
+      "a": "$1$",
+      "b": "$2$",
+      "c": "$3$",
+      "d": "$4$"
+    },
+    "answer": "$2$",
+    "solution": "Slope formula: $m = \\frac{7-3}{4-2} = \\frac{4}{2} = 2$"
+  },
+  {
+    "id": 10,
+    "question": "Solve the inequality: $3x + 2 > 11$",
+    "options": {
+      "a": "$x > 2$",
+      "b": "$x > 3$",
+      "c": "$x > 4$",
+      "d": "$x > 5$"
+    },
+    "answer": "$x > 3$",
+    "solution": "Subtract 2: $3x > 9$ Divide by 3: $x > 3$"
+  },
+  {
+    "id": 11,
+    "question": "Find the vertex of the parabola $y = x^2 - 6x + 8$",
+    "options": {
+      "a": "$(3,-1)$",
+      "b": "$(3,1)$",
+      "c": "$(-3,35)$",
+      "d": "$(6,8)$"
+    },
+    "answer": "$(3,-1)$",
+    "solution": "Complete the square or use vertex formula: $h = -b/2a = 6/2 = 3$, $k = f(3) = 9-18+8 = -1$"
+  },
+  {
+    "id": 12,
+    "question": "Evaluate: $\\lim_{x\\to2} \\frac{x^2-4}{x-2}$",
+    "options": {
+      "a": "$0$",
+      "b": "$2$",
+      "c": "$4$",
+      "d": "Undefined"
+    },
+    "answer": "$4$",
+    "solution": "Factor numerator: $\\frac{(x-2)(x+2)}{x-2} = x+2$ Then take limit as $x→2$: $2+2=4$"
+  },
+  {
+    "id": 13,
+    "question": "Solve for x: $5^{x-1} = 25$",
+    "options": {
+      "a": "$x=1$",
+      "b": "$x=2$",
+      "c": "$x=3$",
+      "d": "$x=4$"
+    },
+    "answer": "$x=3$",
+    "solution": "Write 25 as power of 5: $5^{x-1} = 5^2$ Set exponents equal: $x-1=2 ⇒ x=3$"
+  },
+  {
+    "id": 14,
+    "question": "Find the midpoint between (1,4) and (5,8)",
+    "options": {
+      "a": "$(3,6)$",
+      "b": "$(4,6)$",
+      "c": "$(6,12)$",
+      "d": "$(2.5,4)$"
+    },
+    "answer": "$(3,6)$",
+    "solution": "Midpoint formula: $(\\frac{1+5}{2}, \\frac{4+8}{2}) = (3,6)$"
+  },
+  {
+    "id": 15,
+    "question": "Simplify: $\\sqrt{50}$",
+    "options": {
+      "a": "$2\\sqrt{5}$",
+      "b": "$5\\sqrt{2}$",
+      "c": "$10\\sqrt{5}$",
+      "d": "$25\\sqrt{2}$"
+    },
+    "answer": "$5\\sqrt{2}$",
+    "solution": "Factor perfect square: $\\sqrt{50} = \\sqrt{25·2} = 5\\sqrt{2}$"
+  },
+  {
+    "id": 16,
+    "question": "Find the y-intercept of $y = 2x - 6$",
+    "options": {
+      "a": "$(0,2)$",
+      "b": "$(0,-6)$",
+      "c": "$(3,0)$",
+      "d": "$(-6,0)$"
+    },
+    "answer": "$(0,-6)$",
+    "solution": "Set x=0: $y = 2(0)-6 = -6$ ⇒ y-intercept is $(0,-6)$"
+  },
+  {
+    "id": 17,
+    "question": "Expand: $(x+3)(x-5)$",
+    "options": {
+      "a": "$x^2-2x-15$",
+      "b": "$x^2+2x-15$",
+      "c": "$x^2-8x+15$",
+      "d": "$x^2+8x-15$"
+    },
+    "answer": "$x^2-2x-15$",
+    "solution": "Use FOIL: $x·x + x·(-5) + 3·x + 3·(-5) = x^2 -5x +3x -15 = x^2-2x-15$"
+  },
+  {
+    "id": 18,
+    "question": "Solve: $|2x+1| = 7$",
+    "options": {
+      "a": "$x=3$ only",
+      "b": "$x=-4$ only",
+      "c": "$x=3$ or $x=-4$",
+      "d": "$x=3$ or $x=4$"
+    },
+    "answer": "$x=3$ or $x=-4$",
+    "solution": "Two cases: $2x+1=7 ⇒ x=3$ or $2x+1=-7 ⇒ x=-4$"
+  },
+  {
+    "id": 19,
+    "question": "Find the domain of $f(x) = \\sqrt{x-4}$",
+    "options": {
+      "a": "$x \\geq 0$",
+      "b": "$x > 4$",
+      "c": "$x \\geq 4$",
+      "d": "All real numbers"
+    },
+    "answer": "$x \\geq 4$",
+    "solution": "Radicand must be non-negative: $x-4 \\geq 0 ⇒ x \\geq 4$"
+  },
+  {
+    "id": 20,
+    "question": "Evaluate $\\sin(30^\\circ)$",
+    "options": {
+      "a": "$0$",
+      "b": "$\\frac{1}{2}$",
+      "c": "$\\frac{\\sqrt{2}}{2}$",
+      "d": "$\\frac{\\sqrt{3}}{2}$"
+    },
+    "answer": "$\\frac{1}{2}$",
+    "solution": "From standard trigonometric values: $\\sin(30^\\circ) = \\frac{1}{2}$"
+  },
+  {
+    "id": 21,
+    "question": "Find the volume of a sphere with radius 3",
+    "options": {
+      "a": "$9π$",
+      "b": "$27π$",
+      "c": "$36π$",
+      "d": "$108π$"
+    },
+    "answer": "$36π$",
+    "solution": "Volume formula: $V = \\frac{4}{3}πr^3 = \\frac{4}{3}π(27) = 36π$"
+  },
+  {
+    "id": 22,
+    "question": "Simplify: $\\frac{x^2-9}{x+3}$",
+    "options": {
+      "a": "$x-3$",
+      "b": "$x+3$",
+      "c": "$x-9$",
+      "d": "$x+9$"
+    },
+    "answer": "$x-3$",
+    "solution": "Factor numerator: $\\frac{(x+3)(x-3)}{x+3} = x-3$ (for $x≠-3$)"
+  },
+  {
+    "id": 23,
+    "question": "Find the sum of the interior angles of a hexagon",
+    "options": {
+      "a": "$540^\\circ$",
+      "b": "$720^\\circ$",
+      "c": "$900^\\circ$",
+      "d": "$1080^\\circ$"
+    },
+    "answer": "$720^\\circ$",
+    "solution": "Sum formula: $(n-2)180^\\circ = (6-2)180 = 720^\\circ$"
+  },
+  {
+    "id": 24,
+    "question": "Solve: $\\frac{x}{3} + 2 = 5$",
+    "options": {
+      "a": "$x=3$",
+      "b": "$x=6$",
+      "c": "$x=9$",
+      "d": "$x=12$"
+    },
+    "answer": "$x=9$",
+    "solution": "Subtract 2: $\\frac{x}{3} = 3$ Multiply by 3: $x=9$"
+  },
+  {
+    "id": 25,
+    "question": "Find the range of the function $f(x) = x^2 + 2$",
+    "options": {
+      "a": "All real numbers",
+      "b": "$y \\geq 0$",
+      "c": "$y \\geq 2$",
+      "d": "$y \\leq 2$"
+    },
+    "answer": "$y \\geq 2$",
+    "solution": "Since $x^2 \\geq 0$, the minimum value is 2, and range is $y \\geq 2$"
+  },
+  {
+    "id": 26,
+    "question": "Evaluate: $\\cos(60^\\circ)$",
+    "options": {
+      "a": "$0$",
+      "b": "$\\frac{1}{2}$",
+      "c": "$\\frac{\\sqrt{2}}{2}$",
+      "d": "$\\frac{\\sqrt{3}}{2}$"
+    },
+    "answer": "$\\frac{1}{2}$",
+    "solution": "From standard trigonometric values: $\\cos(60^\\circ) = \\frac{1}{2}$"
+  },
+  {
+    "id": 27,
+    "question": "Find the distance between (1,2) and (4,6)",
+    "options": {
+      "a": "$3$",
+      "b": "$4$",
+      "c": "$5$",
+      "d": "$7$"
+    },
+    "answer": "$5$",
+    "solution": "Distance formula: $\\sqrt{(4-1)^2 + (6-2)^2} = \\sqrt{9+16} = 5$"
+  },
+  {
+    "id": 28,
+    "question": "Solve: $2^{x+1} = 16$",
+    "options": {
+      "a": "$x=2$",
+      "b": "$x=3$",
+      "c": "$x=4$",
+      "d": "$x=5$"
+    },
+    "answer": "$x=3$",
+    "solution": "Write 16 as power of 2: $2^{x+1} = 2^4$ Set exponents equal: $x+1=4 ⇒ x=3$"
+  },
+  {
+    "id": 29,
+    "question": "Find the equation of the line with slope -2 through (1,3)",
+    "options": {
+      "a": "$y=-2x+1$",
+      "b": "$y=-2x+5$",
+      "c": "$y=2x+1$",
+      "d": "$y=2x-5$"
+    },
+    "answer": "$y=-2x+5$",
+    "solution": "Point-slope form: $y-3 = -2(x-1) ⇒ y = -2x + 2 + 3 ⇒ y = -2x + 5$"
+  },
+  {
+    "id": 30,
+    "question": "Simplify: $\\frac{2}{x-3} + \\frac{1}{x+2}$",
+    "options": {
+      "a": "$\\frac{3x+1}{(x-3)(x+2)}$",
+      "b": "$\\frac{3x-1}{(x-3)(x+2)}$",
+      "c": "$\\frac{3}{(x-3)(x+2)}$",
+      "d": "$\\frac{x+5}{(x-3)(x+2)}$"
+    },
+    "answer": "$\\frac{3x+1}{(x-3)(x+2)}$",
+    "solution": "Common denominator: $\\frac{2(x+2)+1(x-3)}{(x-3)(x+2)} = \\frac{3x+1}{(x-3)(x+2)}$"
+  },
+  {
+    "id": 31,
+    "question": "Find the x-intercepts of $y = x^2 - 9$",
+    "options": {
+      "a": "$x=0$ only",
+      "b": "$x=3$ only",
+      "c": "$x=3$ and $x=-3$",
+      "d": "No x-intercepts"
+    },
+    "answer": "$x=3$ and $x=-3$",
+    "solution": "Set y=0: $x^2-9=0 ⇒ x^2=9 ⇒ x=±3$"
+  },
+  {
+    "id": 32,
+    "question": "Evaluate: $\\tan(45^\\circ)$",
+    "options": {
+      "a": "$0$",
+      "b": "$1$",
+      "c": "$\\frac{\\sqrt{2}}{2}$",
+      "d": "$\\sqrt{3}$"
+    },
+    "answer": "$1$",
+    "solution": "From standard trigonometric values: $\\tan(45^\\circ) = 1$"
+  },
+  {
+    "id": 33,
+    "question": "Find the perimeter of a rectangle with length 5 and width 3",
+    "options": {
+      "a": "$8$",
+      "b": "$15$",
+      "c": "$16$",
+      "d": "$30$"
+    },
+    "answer": "$16$",
+    "solution": "Perimeter formula: $P = 2(l+w) = 2(5+3) = 16$"
+  },
+  {
+    "id": 34,
+    "question": "Solve: $\\frac{1}{2}x + \\frac{1}{3} = \\frac{2}{3}$",
+    "options": {
+      "a": "$x=\\frac{1}{2}$",
+      "b": "$x=\\frac{2}{3}$",
+      "c": "$x=1$",
+      "d": "$x=2$"
+    },
+    "answer": "$x=2$",
+    "solution": "Subtract $\\frac{1}{3}$: $\\frac{1}{2}x = \\frac{1}{3}$ Multiply by 2: $x = \\frac{2}{3}$"
+  },
+  {
+    "id": 35,
+    "question": "Find the mean of 4, 8, 6, 5, 7",
+    "options": {
+      "a": "$5$",
+      "b": "$6$",
+      "c": "$7$",
+      "d": "$8$"
+    },
+    "answer": "$6$",
+    "solution": "Mean = $\\frac{4+8+6+5+7}{5} = \\frac{30}{5} = 6$"
+  },
+  {
+    "id": 36,
+    "question": "Find the axis of symmetry for $y = x^2 - 4x + 1$",
+    "options": {
+      "a": "$x=-2$",
+      "b": "$x=2$",
+      "c": "$x=4$",
+      "d": "$x=1$"
+    },
+    "answer": "$x=2$",
+    "solution": "Axis formula: $x = -b/2a = 4/2 = 2$"
+  },
+  {
+    "id": 37,
+    "question": "Simplify: $\\frac{4x^2 - 16}{2x - 4}$",
+    "options": {
+      "a": "$2x$",
+      "b": "$2x+4$",
+      "c": "$2x-4$",
+      "d": "$2(x+2)$"
+    },
+    "answer": "$2(x+2)$",
+    "solution": "Factor numerator: $\\frac{4(x-2)(x+2)}{2(x-2)} = 2(x+2)$"
+  },
+  {
+    "id": 38,
+    "question": "Find the probability of rolling a 3 on a standard die",
+    "options": {
+      "a": "$\\frac{1}{6}$",
+      "b": "$\\frac{1}{3}$",
+      "c": "$\\frac{1}{2}$",
+      "d": "$\\frac{2}{3}$"
+    },
+    "answer": "$\\frac{1}{6}$",
+    "solution": "There's 1 favorable outcome out of 6 possible: $P(3) = \\frac{1}{6}$"
+  },
+  {
+    "id": 39,
+    "question": "Solve: $\\ln(x) = 2$",
+    "options": {
+      "a": "$x=2$",
+      "b": "$x=e^2$",
+      "c": "$x=2e$",
+      "d": "$x=10^2$"
+    },
+    "answer": "$x=e^2$",
+    "solution": "Exponentiate both sides: $e^{\\ln(x)} = e^2 ⇒ x = e^2$"
+  },
+  {
+    "id": 40,
+    "question": "Find the area of a triangle with base 6 and height 4",
+    "options": {
+      "a": "$10$",
+      "b": "$12$",
+      "c": "$24$",
+      "d": "$48$"
+    },
+    "answer": "$12$",
+    "solution": "Area formula: $A = \\frac{1}{2}bh = \\frac{1}{2}(6)(4) = 12$"
+  },
+  {
+    "id": 41,
+    "question": "Find the remainder when $x^3 - 2x^2 + 3x - 4$ is divided by $(x-1)$",
+    "options": {
+      "a": "$-2$",
+      "b": "$0$",
+      "c": "$2$",
+      "d": "$4$"
+    },
+    "answer": "$-2$",
+    "solution": "Using Remainder Theorem: $f(1) = 1 - 2 + 3 - 4 = -2$"
+  },
+  {
+    "id": 42,
+    "question": "Evaluate: $\\sin^2(θ) + \\cos^2(θ)$",
+    "options": {
+      "a": "$0$",
+      "b": "$1$",
+      "c": "$\\sin(2θ)$",
+      "d": "$\\tan(θ)$"
+    },
+    "answer": "$1$",
+    "solution": "This is the Pythagorean identity: $\\sin^2(θ) + \\cos^2(θ) = 1$ for all θ"
+  },
+  {
+    "id": 43,
+    "question": "Find the 5th term of the arithmetic sequence: 3, 7, 11, ...",
+    "options": {
+      "a": "$15$",
+      "b": "$17$",
+      "c": "$19$",
+      "d": "$21$"
+    },
+    "answer": "$19$",
+    "solution": "Common difference is 4: $a_5 = a_1 + 4d = 3 + 4(4) = 19$"
+  },
+  {
+    "id": 44,
+    "question": "Solve: $\\sqrt{x+5} = 3$",
+    "options": {
+      "a": "$x=2$",
+      "b": "$x=4$",
+      "c": "$x=9$",
+      "d": "$x=14$"
+    },
+    "answer": "$x=4$",
+    "solution": "Square both sides: $x+5 = 9$ Subtract 5: $x=4$"
+  },
+  {
+    "id": 45,
+    "question": "Find the inverse of $f(x) = 2x + 3$",
+    "options": {
+      "a": "$f^{-1}(x) = \\frac{x-3}{2}$",
+      "b": "$f^{-1}(x) = \\frac{x+3}{2}$",
+      "c": "$f^{-1}(x) = 2x - 3$",
+      "d": "$f^{-1}(x) = \\frac{1}{2x+3}$"
+    },
+    "answer": "$f^{-1}(x) = \\frac{x-3}{2}$",
+    "solution": "Swap x and y: $x = 2y + 3$ Solve for y: $y = \\frac{x-3}{2}$"
+  },
+  {
+    "id": 46,
+    "question": "Find the discriminant of $x^2 - 4x + 4 = 0$",
+    "options": {
+      "a": "$-12$",
+      "b": "$0$",
+      "c": "$8$",
+      "d": "$12$"
+    },
+    "answer": "$0$",
+    "solution": "Discriminant formula: $b^2 - 4ac = (-4)^2 - 4(1)(4) = 16-16=0$"
+  },
+  {
+    "id": 47,
+    "question": "Convert 60° to radians",
+    "options": {
+      "a": "$\\frac{π}{6}$",
+      "b": "$\\frac{π}{3}$",
+      "c": "$\\frac{π}{2}$",
+      "d": "$π$"
+    },
+    "answer": "$\\frac{π}{3}$",
+    "solution": "$60° × \\frac{π}{180°} = \\frac{π}{3}$ radians"
+  },
+  {
+    "id": 48,
+    "question": "Find the mode of 2, 3, 5, 3, 2, 1, 3",
+    "options": {
+      "a": "$2$",
+      "b": "$3$",
+      "c": "$5$",
+      "d": "No mode"
+    },
+    "answer": "$3$",
+    "solution": "3 appears most frequently (three times)"
+  },
+  {
+    "id": 49,
+    "question": "Evaluate: $\\int 3x^2 dx$",
+    "options": {
+      "a": "$x^3 + C$",
+      "b": "$3x^3 + C$",
+      "c": "$6x + C$",
+      "d": "$x^2 + C$"
+    },
+    "answer": "$x^3 + C$",
+    "solution": "Power rule for integration: $\\int 3x^2 dx = 3·\\frac{x^3}{3} + C = x^3 + C$"
+  },
+  {
+    "id": 50,
+    "question": "Find the standard deviation of 1, 2, 3 (population)",
+    "options": {
+      "a": "$\\sqrt{\\frac{2}{3}}$",
+      "b": "$1$",
+      "c": "$\\sqrt{\\frac{8}{3}}$",
+      "d": "$2$"
+    },
+    "answer": "$\\sqrt{\\frac{2}{3}}$",
+    "solution": "Mean=2. Variance=$\\frac{(1-2)^2+(2-2)^2+(3-2)^2}{3}=\\frac{2}{3}$. SD=$\\sqrt{\\frac{2}{3}}$"
+  }
+]

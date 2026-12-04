@@ -1,0 +1,6 @@
+.dashboard_content_mgmnt_conatiner {
+  gap: 10px;
+  border-radius: 50px;
+  background: linear-gradient(to right, #4a90e2, white);
+  height: 250px;
+}

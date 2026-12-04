@@ -1,0 +1,17 @@
+.wrapTextInBox {
+    width: 200px;
+    height: 50px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    padding: 5px;
+    box-sizing: border-box;
+
+}
+
+@media print {
+    body * {
+      display: none !important; /* Hides all elements when printing */
+    }
+  }
+  

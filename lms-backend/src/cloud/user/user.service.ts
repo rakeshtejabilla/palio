@@ -1,0 +1,242 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from '../../database/entities/cloud/user.entity';
+import { Role } from '../../database/entities/cloud/role.entity';
+import { School } from '../../database/entities/cloud/school.entity';
+import { CreateSuperAdminInput } from './dto/create-super-admin.input';
+import { CreateSchoolAdminInput } from './dto/create-school-admin.input';
+import * as bcrypt from 'bcrypt';
+import { v4 as uuidv4 } from 'uuid';
+
+@Injectable()
+export class UserService {
+  constructor(
+    @InjectRepository(User, 'cloud') private userRepo: Repository<User>,
+    @InjectRepository(Role, 'cloud') private roleRepo: Repository<Role>,
+    @InjectRepository(School, 'cloud') private schoolRepo: Repository<School>,
+  ) {}
+
+  async findAll(authUser?: any, role?: string): Promise<User[]> {
+    const query = this.userRepo
+      .createQueryBuilder('user')
+      .leftJoinAndSelect('user.school', 'school')
+      .leftJoinAndSelect('user.role', 'role');
+
+    // If context user is provided, filter by school or other logic as needed
+    if (authUser) {
+      if (authUser.school_id) {
+        query.andWhere('user.school_id = :schoolId', {
+          schoolId: authUser.school_id,
+        });
+      }
+      // Teachers only see students
+      if (authUser.role && authUser.role.toLowerCase() === 'teacher') {
+        query.andWhere('role.name = :roleName', { roleName: 'student' });
+      }
+    }
+
+    // If a specific role is requested, filter by that role only
+    if (role) {
+      query.andWhere('role.name = :roleName', {
+        roleName: role.toLowerCase(),
+      });
+    }
+
+    return query.getMany();
+  }
+
+  async findByEmail(email: string): Promise<User | null> {
+    if (!email) return null;
+    const cleanEmail = email.trim().toLowerCase();
+    return this.userRepo
+      .createQueryBuilder('user')
+      .leftJoinAndSelect('user.role', 'role')
+      .leftJoinAndSelect('user.school', 'school')
+      .where('LOWER(user.email) = LOWER(:email)', { email: cleanEmail })
+      .getOne();
+  }
+
+  async createUser(
+    email: string,
+    first_name: string,
+    last_name: string,
+    password: string,
+    schoolId: string,
+    roleId: number,
+  ): Promise<User> {
+    const school = await this.schoolRepo.findOneBy({ id: schoolId });
+    const role = await this.roleRepo.findOneBy({ id: roleId });
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const user = this.userRepo.create({
+      email,
+      first_name,
+      last_name,
+      password: hashedPassword,
+      school,
+      role,
+    });
+    return this.userRepo.save(user);
+  }
+
+  // Platformadmin creates Superadmin (no school required)
+  async isSetupRequired(): Promise<boolean> {
+    const count = await this.userRepo
+      .createQueryBuilder('user')
+      .leftJoin('user.role', 'role')
+      .where('role.name = :roleName', { roleName: 'superadmin' })
+      .andWhere('user.deleted_at IS NULL')
+      .getCount();
+    return count === 0;
+  }
+
+  async setupInitialSuperAdmin(input: CreateSuperAdminInput): Promise<User> {
+    const setupRequired = await this.isSetupRequired();
+    if (!setupRequired) {
+      throw new Error(
+        'Initial setup already completed. A Super Admin already exists.',
+      );
+    }
+    return this.createSuperAdmin(input);
+  }
+
+  async createSuperAdmin(input: CreateSuperAdminInput): Promise<User> {
+    const role = await this.roleRepo.findOne({ where: { name: 'superadmin' } });
+    if (!role) {
+      throw new Error('superadmin role not found');
+    }
+
+    const hashedPassword = await bcrypt.hash(input.password, 10);
+
+    const user = this.userRepo.create({
+      email: input.email,
+      first_name: input.first_name,
+      last_name: input.last_name,
+      password: hashedPassword,
+      universal_id: uuidv4(),
+      school: null, // Superadmin is not tied to a specific school
+      role,
+    });
+
+    return this.userRepo.save(user);
+  }
+
+  // Super Admin creates School Admin
+  async createSchoolAdmin(input: CreateSchoolAdminInput): Promise<User> {
+    const role = await this.roleRepo.findOne({
+      where: { name: 'admin' },
+    });
+    const school = await this.schoolRepo.findOneBy({
+      id: input.school_id,
+    });
+
+    if (!role) {
+      throw new Error('admin role not found');
+    }
+    if (!school) {
+      throw new Error('School not found');
+    }
+
+    const hashedPassword = await bcrypt.hash(input.password, 10);
+
+    const user = this.userRepo.create({
+      email: input.email,
+      first_name: input.first_name,
+      last_name: input.last_name,
+      password: hashedPassword,
+      school,
+      role,
+      universal_id: uuidv4(),
+    });
+
+    return this.userRepo.save(user);
+  }
+
+  async updateStatus(id: string, isActive: boolean): Promise<User> {
+    const user = await this.userRepo.findOneBy({ id });
+    if (!user) throw new Error('User not found');
+    user.is_active = isActive;
+    return this.userRepo.save(user);
+  }
+
+  async updateUser(input: {
+    id: string;
+    first_name?: string;
+    last_name?: string;
+    email?: string;
+    password?: string;
+    role_name?: string;
+    school_id?: string;
+    is_active?: boolean;
+  }): Promise<User> {
+    const user = await this.userRepo.findOne({
+      where: { id: input.id },
+      relations: ['role', 'school'],
+    });
+    if (!user) throw new Error('User not found');
+
+    if (input.first_name !== undefined) user.first_name = input.first_name;
+    if (input.last_name !== undefined) user.last_name = input.last_name;
+    if (input.email !== undefined) user.email = input.email;
+    if (input.is_active !== undefined) user.is_active = input.is_active;
+
+    if (input.password) {
+      user.password = await bcrypt.hash(input.password, 10);
+    }
+
+    if (input.role_name) {
+      const role = await this.roleRepo.findOne({ where: { name: input.role_name.toLowerCase() } });
+      if (role) user.role = role;
+    }
+
+    if (input.school_id !== undefined) {
+      if (input.school_id) {
+        const school = await this.schoolRepo.findOneBy({ id: input.school_id });
+        user.school = school;
+      } else {
+        user.school = null;
+      }
+    }
+
+    return this.userRepo.save(user);
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    const result = await this.userRepo.delete({ id });
+    return (result.affected ?? 0) > 0;
+  }
+
+  async createGenericUser(input: {
+    email: string;
+    first_name: string;
+    last_name: string;
+    password: string;
+    role_name: string;
+    school_id?: string;
+  }): Promise<User> {
+    const role = await this.roleRepo.findOne({
+      where: { name: input.role_name.toLowerCase() },
+    });
+    if (!role) throw new Error(`Role ${input.role_name} not found`);
+
+    let school: School | null = null;
+    if (input.school_id) {
+      school = await this.schoolRepo.findOneBy({ id: input.school_id });
+    }
+
+    const hashedPassword = await bcrypt.hash(input.password, 10);
+    const user = this.userRepo.create({
+      email: input.email,
+      first_name: input.first_name,
+      last_name: input.last_name,
+      password: hashedPassword,
+      school,
+      role,
+      universal_id: uuidv4(),
+      is_active: true,
+      is_verified: true,
+    });
+    return this.userRepo.save(user);
+  }
+}

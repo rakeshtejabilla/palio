@@ -1,0 +1,33 @@
+.coursePage_intro_main_container{
+    display: flex;
+    justify-content: center;
+    padding: 20px;
+
+}
+.coursePage_intro_container{
+    padding: 30px 30px;
+    background-color: white;
+    border-radius: 50px;
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+}
+.coursePage_title_box{
+    display: flex;
+    justify-content: space-between;
+    align-items: end;
+    gap: 0px;
+
+}
+.coursePage_KnowMoreButton{
+    display: flex;
+    gap: 20px;
+
+
+}
+.coursePageintro_phots{
+    display: flex;
+    justify-content: space-between;
+    gap:20px;
+
+}

@@ -1,0 +1,84 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: palio-cloud-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PG_CLOUD_DB_USER:-lmsuser}
+      POSTGRES_PASSWORD: ${PG_CLOUD_DB_PASSWORD:-lmspassword}
+      POSTGRES_DB: ${PG_CLOUD_DB_NAME:-palio_cloud}
+    volumes:
+      - palio_cloud_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_CLOUD_DB_USER:-lmsuser} -d ${PG_CLOUD_DB_NAME:-palio_cloud}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: palio-cloud-redis
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-redispassword}"]
+    volumes:
+      - palio_cloud_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redispassword}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./lms-backend
+      dockerfile: Dockerfile
+    container_name: palio-cloud-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - ./lms-backend/.env
+    environment:
+      NODE_ENV: production
+      IS_LOCAL_SERVER: "false"
+      SERVER_PORT: "3502"
+      PG_CLOUD_DB_HOST: postgres
+      PG_CLOUD_DB_PORT: "5432"
+      PG_CLOUD_DB_SSL: "false"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      UPLOADS_DIRECTORY: /app/uploads
+      BACKUP_TEMP_DIR: /app/backups
+      RCLONE_CONFIG_PATH: /etc/secrets/rclone.conf
+    volumes:
+      - palio_cloud_uploads:/app/uploads
+      - palio_cloud_backups:/app/backups
+      - ./secrets:/etc/secrets:ro
+    ports:
+      - "3502:3502"
+
+  frontend:
+    build:
+      context: ./lms-frontend-radius
+      dockerfile: Dockerfile
+      args:
+        VITE_LLM_BACKEND_BASE_URL: ${VITE_LLM_CLOUD_BACKEND_BASE_URL:-http://localhost:3502/graphql}
+        VITE_LLM_CLOUD_BACKEND_BASE_URL: ${VITE_LLM_CLOUD_BACKEND_BASE_URL:-http://localhost:3502/graphql}
+        VITE_LLM_BACKEND_BASE_URL_REST: ${VITE_LLM_BACKEND_BASE_URL_REST:-http://localhost:3502}
+        VITE_LLM_BACKEND_FETCH_BASE_URL: ${VITE_LLM_BACKEND_FETCH_BASE_URL:-http://localhost:3502}
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3502}
+    container_name: palio-cloud-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+
+volumes:
+  palio_cloud_pgdata:
+  palio_cloud_redis:
+  palio_cloud_uploads:
+  palio_cloud_backups:

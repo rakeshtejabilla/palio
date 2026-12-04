@@ -1,0 +1,52 @@
+.dashboard_main_conatiner {
+  display: flex;
+  justify-content: flex-start;
+  /* padding: 15px 0px; */
+  /* height: calc(100vh-65px); */
+}
+
+.dashboard_menu_conatiner {
+  padding: 0px 5px;
+  gap: 10px;
+  height: calc(100vh - 65px);
+  /* border-radius: 10px; */
+}
+
+.dashboard_main_menu_container {
+  /* display: flex; */
+  height: fit-content;
+  overflow-y: auto;
+  padding-top: 0px !important;
+}
+
+.main_menu_heading {
+  display: none;
+}
+
+@media screen and (min-width: 768px) {
+  /* .dashboard_main_conatiner {
+    padding: 10px;
+  } */
+
+  .dashboard_menu_conatiner {
+    /* padding: 10px 0; */
+    background-color: white;
+  }
+
+
+  .main_menu_heading {
+    display: block;
+  }
+
+  .dashboard_main_menu_container {
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.dashboard_student_report_mgmnt_conatiner {
+  padding: 20px 20px;
+  gap: 10px;
+  background-color: white;
+  border-radius: 50px;
+}

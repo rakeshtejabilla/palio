@@ -1,0 +1,142 @@
+import React, { useState, useEffect } from 'react';
+import { useParams } from 'react-router-dom';
+import {
+    Box,
+    Container,
+    Typography,
+    Paper,
+    Grid2 as Grid,
+    CircularProgress,
+    Alert,
+} from '@mui/material';
+import { useNavigate } from 'react-router-dom';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import { IconButton } from '@mui/material';
+import { getStudentAnalysisAPI } from '../../service/services/cloud/userService';
+import CloudHeaderComponent from '../../component/cloudComponents/CloudHeaderComponent';
+import StudentAnalyticsOverview from '../../component/cloudComponents/StudentAnalyticsOverview';
+import DeepTopicAnalytics from '../../component/cloudComponents/DeepTopicAnalytics';
+
+const CloudStudentAnalytics = () => {
+    const { id } = useParams();
+    const navigate = useNavigate();
+    const [studentData, setStudentData] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+
+    useEffect(() => {
+        fetchStudentAnalysis();
+    }, [id]);
+
+    const fetchStudentAnalysis = async () => {
+        try {
+            setLoading(true);
+            const response = await getStudentAnalysisAPI(id);
+            if (response.data?.getStudentAnalysis) {
+                setStudentData(response.data.getStudentAnalysis);
+            } else {
+                setError('No student analysis data found');
+            }
+        } catch (err) {
+            setError('Failed to fetch student analysis');
+            console.error('Error fetching student analysis:', err);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleBack = () => {
+        navigate('/cloud/analytics');
+    };
+
+    if (loading) {
+        return (
+            <Container maxWidth="lg" sx={{ py: 4 }}>
+                <Box display="flex" justifyContent="center" alignItems="center" minHeight="400px">
+                    <CircularProgress size={60} />
+                </Box>
+            </Container>
+        );
+    }
+
+    if (error) {
+        return (
+            <Container maxWidth="lg" sx={{ py: 4 }}>
+                <Alert severity="error" sx={{ mb: 2 }}>
+                    {error}
+                </Alert>
+            </Container>
+        );
+    }
+
+    if (!studentData) {
+        return (
+            <Container maxWidth="lg" sx={{ py: 4 }}>
+                <Alert severity="warning">
+                    No student data available
+                </Alert>
+            </Container>
+        );
+    }
+
+    return (
+        <>
+            <CloudHeaderComponent />
+            <Container maxWidth="lg" sx={{ py: 4 }}>
+                {/* Header */}
+                <Box sx={{ mb: 3 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+                        <IconButton onClick={handleBack} sx={{ mr: 1 }}>
+                            <ArrowBackIcon />
+                        </IconButton>
+                        <Typography
+                            variant="body1"
+                            onClick={handleBack}
+                            sx={{ cursor: 'pointer', color: 'primary.main', '&:hover': { textDecoration: 'underline' } }}
+                        >
+                            Back
+                        </Typography>
+                    </Box>
+
+                    <Paper
+                        elevation={2}
+                        sx={{
+                            p: 3,
+                            background: 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)',
+                            border: '1px solid #e3f2fd'
+                        }}
+                    >
+                        <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+                            <Typography variant="h4" component="h1" sx={{ fontWeight: 600, color: '#1976d2' }}>
+                                {studentData.first_name} {studentData.last_name}
+                            </Typography>
+                        </Box>
+
+                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                            <Typography variant="body1" sx={{ display: 'flex', alignItems: 'center', color: '#424242' }}>
+                                📧 {studentData.email}
+                            </Typography>
+                            {studentData.school_name && (
+                                <Typography variant="body1" sx={{ display: 'flex', alignItems: 'center', color: '#424242' }}>
+                                    🏫 {studentData.school_name}
+                                </Typography>
+                            )}
+                        </Box>
+
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 2, fontStyle: 'italic' }}>
+                            Learning Analytics Dashboard
+                        </Typography>
+                    </Paper>
+                </Box>
+
+                {/* Overview Section */}
+                {/* <StudentAnalyticsOverview studentData={studentData} /> */}
+
+                {/* Deep Topics Analysis */}
+                <DeepTopicAnalytics deepTopics={studentData.deep_topics_summary} />
+            </Container>
+        </>
+    );
+};
+
+export default CloudStudentAnalytics;

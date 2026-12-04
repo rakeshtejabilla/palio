@@ -1,0 +1,29 @@
+.main_container_login {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  /* height: calc(100vh - 65px); */
+  height: 100vh;
+  /* background-color: black; */
+  /* background-image:  linear-gradient(to bottom, #a4cfff,rgb(0, 119, 255)); */
+}
+.login_container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: white;
+  border-radius: 14px;
+  padding: 30px 40px;
+}
+.login_box {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.login_otpModelDescription {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 300px;
+}

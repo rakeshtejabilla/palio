@@ -1,0 +1,40 @@
+.maincontainer {
+  display: flex;
+  padding: 20px;
+}
+
+.BasicDetails {
+  padding: 30px 30px;
+  gap: 40px;
+  background-color: white;
+  border-radius: 50px;
+  display: flex;
+  justify-content: center;
+  flex-direction: column;
+  width: 100%;
+}
+.imageContainer {
+    margin-bottom: 20px;
+    display: flex ;
+    border-radius: 10px;
+    border-color: black;
+    flex-direction: column;
+    gap:10px;
+  }  
+
+  .PasswordAlignment{
+    display: flex;
+    flex-direction: column;
+    gap:10px;
+  }  
+
+.PasswordAlignment {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  max-width: 800px;
+  gap: 10px;
+  margin: 0 auto;
+}

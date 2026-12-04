@@ -1,0 +1,57 @@
+import 'dotenv/config';
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+import { Logger, ValidationPipe } from '@nestjs/common';
+import { CloudBackupService } from './cloud/backup/backup.service';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const compression = require('compression');
+
+async function bootstrap() {
+  // Check if Cloud DB is empty and auto-restore from Google Drive (rclone) before TypeORM initializes
+  await CloudBackupService.restoreIfDatabaseEmpty();
+  const dynamicModule = await AppModule.forRoot();
+  const app = await NestFactory.create(dynamicModule, {
+    logger: ['error', 'warn', 'log', 'debug', 'verbose'],
+  });
+  const portNumber = process.env.SERVER_PORT;
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      transform: true, // Automatically transform payloads to the DTO instance
+      //  whitelist: true, // Strip properties not defined in the DTO
+      forbidNonWhitelisted: true, // Throw an error if extra properties are present
+    }),
+  );
+
+  // Enable gzip compression optimized for high concurrency (500+ users)
+  app.use(
+    compression({
+      threshold: 1024, // Compress responses > 1KB
+      level: 6, // Balanced compression (faster than level 9, still good ratio)
+      memLevel: 8, // Memory usage (default, good for concurrent requests)
+      strategy: 0, // Default strategy for mixed content
+      filter: (req, res) => {
+        // Skip compression for already-compressed formats
+        const contentType = res.getHeader('Content-Type');
+        if (typeof contentType === 'string') {
+          if (
+            contentType.includes('image/') ||
+            contentType.includes('video/') ||
+            contentType.includes('audio/') ||
+            contentType.includes('font/woff')
+          ) {
+            return false;
+          }
+        }
+        return compression.filter(req, res);
+      },
+    }),
+  );
+
+  app.enableCors();
+
+
+  await app.listen(portNumber || 3500, '0.0.0.0');
+  new Logger('backend').log(`Server is listening at ${portNumber || 3500}`);
+}
+bootstrap();

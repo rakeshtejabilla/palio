@@ -1,0 +1,20 @@
+.network-status {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  padding: 10px 20px;
+  border-radius: 5px;
+  color: white;
+  font-size: 14px;
+  font-weight: bold;
+  z-index: 1000;
+  transition: opacity 0.3s ease;
+}
+
+.network-status.online {
+  background-color: green;
+}
+
+.network-status.offline {
+  background-color: red;
+}
