@@ -38,6 +38,23 @@ services:
     ports:
       - "3502:3502"
 
+  # server.js simulations/videos server. Required: the frontend nginx.conf
+  # proxies /content, /videos, /video/, /upload, /upload-video to it.
+  video-server:
+    build:
+      context: ./lms-frontend-radius
+      dockerfile: Dockerfile.video-server
+    container_name: palio-local-video-server
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+    volumes:
+      - palio_local_video_data:/app/data
+      - palio_local_video_content:/app/public/content
+      - palio_local_video_videos:/app/public/videos
+    expose:
+      - "3001"
+
   frontend:
     build:
       context: ./lms-frontend-radius
@@ -48,13 +65,18 @@ services:
         VITE_LLM_BACKEND_BASE_URL_REST: ${VITE_LLM_BACKEND_BASE_URL_REST:-http://localhost:3502}
         VITE_LLM_BACKEND_FETCH_BASE_URL: ${VITE_LLM_BACKEND_FETCH_BASE_URL:-http://localhost:3502}
         VITE_API_URL: ${VITE_API_URL:-http://localhost:3502}
+        VITE_LLM_BACKEND_BASE_URL_NODE: ${VITE_LLM_BACKEND_BASE_URL_NODE:-http://localhost}
     container_name: palio-local-frontend
     restart: unless-stopped
     depends_on:
       - backend
+      - video-server
     ports:
       - "80:80"
 
 volumes:
   palio_local_pgdata:
   palio_local_uploads:
+  palio_local_video_data:
+  palio_local_video_content:
+  palio_local_video_videos:
