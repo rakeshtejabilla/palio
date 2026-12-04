@@ -4,3 +4,7 @@ dist
 .env
 .env.*
 *.log
+# Runtime data written by server.js (lives in docker volumes, never in images)
+public/content
+public/videos
+public/uploads

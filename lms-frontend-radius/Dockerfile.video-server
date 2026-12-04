@@ -1,0 +1,35 @@
+# =============================================================================
+# Palio video/content server — runs the existing server.js (Express +
+# json-server) on port 3001. Reached only through the frontend Nginx proxy.
+#
+# Persistent data (mounted as named volumes by docker-compose):
+#   /app/data/db.json        json-server metadata (symlinked from /app/db.json)
+#   /app/public/content      extracted simulation ZIPs
+#   /app/public/videos       uploaded videos
+# =============================================================================
+FROM node:20-slim
+
+WORKDIR /app
+
+# Same lockfile as the SPA build: server.js deps (express, json-server, multer,
+# adm-zip, dotenv) are regular dependencies of this package.
+COPY package*.json ./
+RUN npm ci --omit=dev --legacy-peer-deps && npm cache clean --force
+
+COPY server.js ./
+COPY public ./public
+# Seed for an empty data volume; never overwrites an existing db.json
+COPY db.json ./db.seed.json
+
+# server.js opens "db.json" relative to the working dir -> point it at the volume.
+# Directories are created (and owned by "node") in the image so that empty
+# named volumes inherit the correct ownership on first mount.
+RUN mkdir -p /app/data /app/public/content /app/public/videos /app/public/uploads \
+ && ln -s /app/data/db.json /app/db.json \
+ && chown -R node:node /app/data /app/public
+
+ENV NODE_ENV=production
+USER node
+EXPOSE 3001
+
+CMD ["sh", "-c", "if [ ! -f /app/data/db.json ]; then cp /app/db.seed.json /app/data/db.json; fi; exec node server.js"]

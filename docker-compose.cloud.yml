@@ -57,23 +57,46 @@ services:
       - palio_cloud_uploads:/app/uploads
       - palio_cloud_backups:/app/backups
       - ./secrets:/etc/secrets:ro
+    # Not published publicly: Nginx (frontend) proxies /api/* -> backend:3502.
+    # Bound to the EC2 loopback only, for on-host health checks / debugging.
     ports:
-      - "3502:3502"
+      - "127.0.0.1:3502:3502"
+
+  video-server:
+    build:
+      context: ./lms-frontend-radius
+      dockerfile: Dockerfile.video-server
+    container_name: palio-cloud-video-server
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+    volumes:
+      - palio_cloud_video_data:/app/data
+      - palio_cloud_video_content:/app/public/content
+      - palio_cloud_video_videos:/app/public/videos
+    # No ports: only reachable on the compose network (Nginx -> video-server:3001)
+    expose:
+      - "3001"
 
   frontend:
     build:
       context: ./lms-frontend-radius
       dockerfile: Dockerfile
+      # Baked into the bundle at build time. All traffic goes through Nginx on :80:
+      #   /api/*  -> backend:3502;  /content, /videos, /video/, /upload, /upload-video -> video-server:3001
+      # Override any of these in a root-level .env (next to this file) if the IP changes.
       args:
         VITE_LLM_BACKEND_BASE_URL: ${VITE_LLM_CLOUD_BACKEND_BASE_URL:-http://localhost:3502/graphql}
         VITE_LLM_CLOUD_BACKEND_BASE_URL: ${VITE_LLM_CLOUD_BACKEND_BASE_URL:-http://localhost:3502/graphql}
         VITE_LLM_BACKEND_BASE_URL_REST: ${VITE_LLM_BACKEND_BASE_URL_REST:-http://localhost:3502}
         VITE_LLM_BACKEND_FETCH_BASE_URL: ${VITE_LLM_BACKEND_FETCH_BASE_URL:-http://localhost:3502}
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:3502}
+        VITE_LLM_BACKEND_BASE_URL_NODE: ${VITE_LLM_BACKEND_BASE_URL_NODE:-http://localhost:3502}
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3502/api}
     container_name: palio-cloud-frontend
     restart: unless-stopped
     depends_on:
       - backend
+      - video-server
     ports:
       - "80:80"
 
@@ -82,3 +105,6 @@ volumes:
   palio_cloud_redis:
   palio_cloud_uploads:
   palio_cloud_backups:
+  palio_cloud_video_data:
+  palio_cloud_video_content:
+  palio_cloud_video_videos:
