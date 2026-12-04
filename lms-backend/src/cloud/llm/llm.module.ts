@@ -16,7 +16,20 @@ import { UserStatsAnalysisProcessor } from '../queue/processors/user-stats-analy
 export class LLMModule {
   private static readonly logger = new Logger(LLMModule.name);
 
+  /**
+   * LLMModule is imported by both CloudModule and CloudSyncModule. Returning
+   * the same DynamicModule instance for the same arguments lets Nest resolve
+   * both imports to a single module, so UserStatsAnalysisProcessor (and its
+   * Bull @Process('analyze-submissions') handler) is registered only once.
+   */
+  private static readonly dynamicModules = new Map<boolean, DynamicModule>();
+
   static forRoot(hasCloudConnection: boolean = false): DynamicModule {
+    const cached = this.dynamicModules.get(hasCloudConnection);
+    if (cached) {
+      return cached;
+    }
+
     const imports: any[] = [CloudQueueModule.forRoot(hasCloudConnection)];
     const providers: any[] = [GeminiResolver];
     const exports: any[] = [];
@@ -33,11 +46,13 @@ export class LLMModule {
       exports.push(GeminiService);
     }
 
-    return {
+    const dynamicModule: DynamicModule = {
       module: LLMModule,
       imports,
       providers,
       exports,
     };
+    this.dynamicModules.set(hasCloudConnection, dynamicModule);
+    return dynamicModule;
   }
 }
