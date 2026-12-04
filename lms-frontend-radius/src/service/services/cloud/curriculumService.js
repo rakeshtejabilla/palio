@@ -116,6 +116,11 @@ export const bulkCreateCloudQuestionsAPI = async (questions) => {
       input: { questions },
     },
   });
+  // GraphQL reports resolver/database failures with HTTP 200 + `errors`;
+  // surface them so the import is not shown as successful when nothing was saved.
+  if (data?.errors?.length) {
+    throw new Error(data.errors.map((e) => e.message).join('; '));
+  }
   return data;
 };
 

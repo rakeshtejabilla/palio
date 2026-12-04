@@ -175,6 +175,10 @@ export class AppModule {
       imports.push(CloudModule.forRoot(isOnline));
 
       if (isOnline) {
+        // Practice questions reference blooms_taxonomy (ids 1-6) via a foreign
+        // key, so the cloud DB needs these rows too. The seeder only inserts
+        // missing levels and never modifies existing rows.
+        providers.push(BloomsTaxonomySeeder);
         this.logger.log('Adding cloud database connection');
         imports.push(
           TypeOrmModule.forRootAsync({
