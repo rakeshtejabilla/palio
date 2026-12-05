@@ -353,11 +353,13 @@ export class CloudDeepTopicSummaryPayload {
   @Field({ nullable: true })
   summary?: string;
 
-  @Field({ nullable: true })
-  verdict_summary?: string;
+  // jsonb columns holding objects, so they need the JSON scalar (String/Float
+  // made the whole syncPullDeepTopicSummaries query fail).
+  @Field(() => GraphQLJSON, { nullable: true })
+  verdict_summary?: any;
 
-  @Field({ nullable: true })
-  verdict_score?: number;
+  @Field(() => GraphQLJSON, { nullable: true })
+  verdict_score?: any;
 
   @Field({ nullable: true })
   sync_status?: string;
