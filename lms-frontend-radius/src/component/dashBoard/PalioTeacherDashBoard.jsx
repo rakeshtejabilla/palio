@@ -36,6 +36,9 @@ import ArrowCircleLeftIcon from "@mui/icons-material/ArrowCircleLeft";
 import theme from "../../theme";
 import { motion } from "framer-motion";
 import no_file_found_svg from "../../assets/palio/no_file_found_svg.svg";
+import maths from "../../assets/palio/maths-subject.png";
+import science from "../../assets/palio/science-subject.png";
+import chemistry from "../../assets/palio/chemistry.png";
 import { getAllSubjectsApi } from "../../service/services/localSubjectsPalioManagementApi";
 import {
   assignTopicToUserApi,

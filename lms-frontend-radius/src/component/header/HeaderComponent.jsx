@@ -363,11 +363,21 @@ function HeaderComponent({ selectedTab, hideTabs }) {
             const job = statusRes?.data?.getSyncJob;
             if (job?.status === "COMPLETED") {
               isDone = true;
-              setToast({
-                open: true,
-                message: "Data pushed to cloud successfully!",
-                severity: "success",
-              });
+              // The job is marked COMPLETED even when entities failed; their
+              // errors are collected in error_message.
+              setToast(
+                job?.error_message
+                  ? {
+                      open: true,
+                      message: `Push finished with errors: ${job.error_message}`,
+                      severity: "error",
+                    }
+                  : {
+                      open: true,
+                      message: "Data pushed to cloud successfully!",
+                      severity: "success",
+                    }
+              );
               break;
             } else if (job?.status === "FAILED") {
               isDone = true;
