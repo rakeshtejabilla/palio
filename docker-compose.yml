@@ -1,0 +1,22 @@
+# =============================================================================
+# Palio LMS. From this folder run:
+#     docker compose up -d --build      (first time / after code changes)
+#     docker compose up -d              (afterwards)
+#
+# Runs the backend side and the frontend side together (one project, one
+# network):
+#     lms-backend/docker-compose.yml          postgres, redis, backend
+#     lms-frontend-radius/docker-compose.yml  video-server, frontend (nginx, port 80)
+#
+# The ONLY configuration file is lms-backend/.env (there is no .env here).
+# Cloud or local mode = IS_LOCAL_SERVER in that file (false = cloud, true = local).
+# After editing it:  docker compose up -d --force-recreate
+# =============================================================================
+name: palio
+
+# env_file: both parts take ${...} values from lms-backend/.env only.
+include:
+  - path: lms-backend/docker-compose.yml
+    env_file: lms-backend/.env
+  - path: lms-frontend-radius/docker-compose.yml
+    env_file: lms-backend/.env

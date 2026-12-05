@@ -1,0 +1,129 @@
+# =============================================================================
+# BACKEND side of Palio: postgres, redis, backend. Works in BOTH modes.
+# Started from the parent folder (palio/): docker compose up -d
+#
+# All configuration comes from ./.env (this folder). The mode is
+# IS_LOCAL_SERVER in that file, read by each container when it starts:
+#   IS_LOCAL_SERVER=false -> cloud mode: backend + cloud DB (PG_CLOUD_DB_*) + redis
+#   IS_LOCAL_SERVER=true  -> local mode: backend + local DB (PG_LOCAL_*); redis idle
+# After changing .env:  docker compose up -d --force-recreate
+#
+# One mode per machine: the database is created with the credentials of the
+# mode it first starts in, so do not switch an existing machine's mode.
+# Paths below are relative to this folder (lms-backend/).
+# =============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: palio-database
+    restart: unless-stopped
+    env_file:
+      - ./.env
+    # Credentials for the current mode, from .env (with the defaults used so far).
+    # POSTGRES_* only take effect when the data volume is first initialised.
+    command:
+      - sh
+      - -c
+      - >-
+        if [ "$${IS_LOCAL_SERVER}" = "true" ]; then
+        export POSTGRES_USER="$${PG_LOCAL_DB_USER:-lmsuser}"
+        POSTGRES_PASSWORD="$${PG_LOCAL_DB_PASSWORD:-lmspassword}"
+        POSTGRES_DB="$${PG_LOCAL_DB_NAME:-palio_local}";
+        else
+        export POSTGRES_USER="$${PG_CLOUD_DB_USER:-lmsuser}"
+        POSTGRES_PASSWORD="$${PG_CLOUD_DB_PASSWORD:-lmspassword}"
+        POSTGRES_DB="$${PG_CLOUD_DB_NAME:-palio_cloud}";
+        fi;
+        exec docker-entrypoint.sh postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # TCP check: during first-time initialisation postgres listens on the
+      # unix socket only, so this reports healthy only once it is really ready.
+      test: ["CMD-SHELL", "pg_isready -q -h 127.0.0.1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: palio-redis
+    restart: unless-stopped
+    # Used by the cloud mode (queues / AI analysis); harmless in local mode.
+    env_file:
+      - ./.env
+    command:
+      - sh
+      - -c
+      - exec docker-entrypoint.sh redis-server --requirepass "$${REDIS_PASSWORD:-redispassword}"
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD:-redispassword}\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: palio-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # IS_LOCAL_SERVER and everything else come from here.
+    env_file:
+      - ./.env
+    # Container networking only (hosts/ports inside Docker); both modes covered.
+    environment:
+      NODE_ENV: production
+      SERVER_PORT: "3502"
+      PG_CLOUD_DB_HOST: postgres
+      PG_CLOUD_DB_PORT: "5432"
+      PG_CLOUD_DB_SSL: "false"
+      PG_LOCAL_HOST: postgres
+      PG_LOCAL_DB_PORT: "5432"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      UPLOADS_DIRECTORY: /app/uploads
+      BACKUP_TEMP_DIR: /app/backups
+      RCLONE_CONFIG_PATH: /etc/secrets/rclone.conf
+    # Same credential defaults as the postgres/redis services, so the backend
+    # always matches them when .env omits a value.
+    command:
+      - sh
+      - -c
+      - >-
+        export PG_CLOUD_DB_USER="$${PG_CLOUD_DB_USER:-lmsuser}"
+        PG_CLOUD_DB_PASSWORD="$${PG_CLOUD_DB_PASSWORD:-lmspassword}"
+        PG_CLOUD_DB_NAME="$${PG_CLOUD_DB_NAME:-palio_cloud}"
+        PG_LOCAL_DB_USER="$${PG_LOCAL_DB_USER:-lmsuser}"
+        PG_LOCAL_DB_PASSWORD="$${PG_LOCAL_DB_PASSWORD:-lmspassword}"
+        PG_LOCAL_DB_NAME="$${PG_LOCAL_DB_NAME:-palio_local}"
+        REDIS_PASSWORD="$${REDIS_PASSWORD:-redispassword}"
+        && exec node dist/main.js
+    volumes:
+      - uploads:/app/uploads
+      - backups:/app/backups
+      - ../secrets:/etc/secrets:ro
+    # Not public: Nginx (frontend container) proxies /api/* -> backend:3502.
+    # Bound to this machine's loopback only, for health checks / debugging.
+    ports:
+      - "127.0.0.1:3502:3502"
+
+# Fixed volume names = the names the EC2 deployment already uses, so its
+# existing database and uploads are kept.
+volumes:
+  pgdata:
+    name: palio_palio_cloud_pgdata
+  redis:
+    name: palio_palio_cloud_redis
+  uploads:
+    name: palio_palio_cloud_uploads
+  backups:
+    name: palio_palio_cloud_backups

@@ -1,0 +1,58 @@
+# =============================================================================
+# FRONTEND side of Palio: video-server, frontend (nginx). Works in BOTH modes.
+# Started from the parent folder (palio/): docker compose up -d
+# (needs the backend side: nginx proxies /api/* to the "backend" service of
+# ../lms-backend/docker-compose.yml; both run as one project / one network).
+#
+# Settings are read from ../lms-backend/.env only (see ../docker-compose.yml).
+# Paths below are relative to this folder (lms-frontend-radius/).
+# =============================================================================
+
+services:
+  video-server:
+    build:
+      context: .
+      dockerfile: Dockerfile.video-server
+    container_name: palio-video-server
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+    volumes:
+      - video_data:/app/data
+      - video_content:/app/public/content
+      - video_videos:/app/public/videos
+    # No ports: only reachable on the compose network (Nginx -> video-server:3001)
+    expose:
+      - "3001"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      # Relative URLs: the browser calls the same host it loaded the app from,
+      # so one build works on localhost, a school LAN IP, the EC2 IP or a domain.
+      # Nginx (port 80) routes them:
+      #   /api/* -> backend:3502;  /content, /videos, /video/, /upload, /upload-video -> video-server:3001
+      args:
+        VITE_LLM_BACKEND_BASE_URL: /api/graphql
+        VITE_LLM_CLOUD_BACKEND_BASE_URL: ${VITE_LLM_CLOUD_BACKEND_BASE_URL:-/api/graphql}
+        VITE_LLM_BACKEND_BASE_URL_REST: /api
+        VITE_LLM_BACKEND_FETCH_BASE_URL: /api
+        VITE_LLM_BACKEND_BASE_URL_NODE: ""
+        VITE_API_URL: /api
+    container_name: palio-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - video-server
+    ports:
+      - "80:80"
+
+# Fixed names = the volumes the EC2 deployment already uses (data is kept).
+volumes:
+  video_data:
+    name: palio_palio_cloud_video_data
+  video_content:
+    name: palio_palio_cloud_video_content
+  video_videos:
+    name: palio_palio_cloud_video_videos
