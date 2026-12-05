@@ -14,7 +14,7 @@ export const submitAnswersApi = async (userId) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );

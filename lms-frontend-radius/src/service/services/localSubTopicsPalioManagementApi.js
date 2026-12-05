@@ -14,7 +14,7 @@ export const getAllSubTopicsByTopicIDApi = async (topicId) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -33,7 +33,7 @@ export const getEnrolledUsersBySubjectIdApi = async (topicId) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -52,7 +52,7 @@ export const getEnrolledUsersBySubTopicIdApi = async (subTopicId) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -73,7 +73,7 @@ export const assignSubTopicToUserApi = async (userId, subTopicId) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );

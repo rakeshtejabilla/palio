@@ -78,6 +78,17 @@ services:
       UPLOADS_DIRECTORY: /app/uploads
       BACKUP_TEMP_DIR: /app/backups
       RCLONE_CONFIG_PATH: /etc/secrets/rclone.conf
+    # Same fallbacks as the postgres/redis services, so the backend always uses
+    # the credentials the containers were created with when .env omits them.
+    command:
+      - sh
+      - -c
+      - >-
+        export PG_CLOUD_DB_USER="$${PG_CLOUD_DB_USER:-lmsuser}"
+        PG_CLOUD_DB_PASSWORD="$${PG_CLOUD_DB_PASSWORD:-lmspassword}"
+        PG_CLOUD_DB_NAME="$${PG_CLOUD_DB_NAME:-palio_cloud}"
+        REDIS_PASSWORD="$${REDIS_PASSWORD:-redispassword}"
+        && exec node dist/main.js
     volumes:
       - palio_cloud_uploads:/app/uploads
       - palio_cloud_backups:/app/backups

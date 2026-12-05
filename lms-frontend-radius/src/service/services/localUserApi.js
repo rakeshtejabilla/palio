@@ -26,7 +26,7 @@ export const createTeacherApi = async (payload) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -45,7 +45,7 @@ export const createTeacherApi = async (payload) => {
 //       },
 //       {
 //         headers: {
-//           Authorization: `Bearer ${accessToken}`,
+//           Authorization: `Bearer ${window.localStorage.getItem("token")}`,
 //         },
 //       }
 //     );
@@ -64,7 +64,7 @@ export const StudentLocalUsersApi = async (role) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -83,7 +83,7 @@ export const roleLocalUsersApi = async (role) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -102,7 +102,7 @@ export const TeacherLocalUsersApi = async (role) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -120,7 +120,7 @@ export const createStudentsApi = async (studentsData) => {
     },
     {
       headers: {
-        Authorization: `Bearer ${accessToken}`,
+        Authorization: `Bearer ${window.localStorage.getItem("token")}`,
       },
     }
   );
@@ -141,7 +141,7 @@ export const uploadStudentsCsvApi = async (formData) => {
     formData,
     {
       headers: {
-        Authorization: `Bearer ${accessToken}`,
+        Authorization: `Bearer ${window.localStorage.getItem("token")}`,
       },
     }
   );
@@ -158,7 +158,7 @@ export const getStudentsWithEnrollmentsInfoApi = async (filters) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );

@@ -1,5 +1,5 @@
 import { Resolver, Query, Mutation, Args, Int } from '@nestjs/graphql';
-import { UseGuards } from '@nestjs/common';
+import { Optional, UseGuards } from '@nestjs/common';
 import { CloudCurriculumService } from './curriculum.service';
 import { CloudClass } from '../../database/entities/cloud/class.entity';
 import { CloudSubject } from '../../database/entities/cloud/subject.entity';
@@ -29,7 +29,7 @@ import { CloudResolver } from '../../common/decorators/resolver-type.decorator';
 @CloudResolver()
 @Resolver()
 export class CloudCurriculumResolver {
-  constructor(private readonly curriculumService: CloudCurriculumService) {}
+  constructor(@Optional() private readonly curriculumService?: CloudCurriculumService) {}
 
   // ----------------- Classes -----------------
   @Query(() => [CloudClass], { name: 'cloudClasses' })

@@ -20,7 +20,7 @@ export const getAllTopicsApi = async () => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -39,7 +39,7 @@ export const getAllTopicsBySubjectIdApi = async (subjectId) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -58,7 +58,7 @@ export const getEnrolledUsersBySubjectIdApi = async (subjectId) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -77,7 +77,7 @@ export const getEnrolledUsersByTopicIdApi = async (topicId) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -92,7 +92,7 @@ export const assignTopicToUserApi = async (userId, topicId) => {
     const { data } = await axiosInstance.post(
       "/",
       { query: assignTopicToUserQuery(userId, topicId) },
-      { headers: { Authorization: `Bearer ${accessToken}` } }
+      { headers: { Authorization: `Bearer ${window.localStorage.getItem("token")}` } }
     );
     return data;
   } catch (error) {

@@ -18,7 +18,7 @@ export const getAllSubjectsApi = async () => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -38,7 +38,7 @@ export const getAllSubjectsByClassIdApi = async (topic_id) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -59,7 +59,7 @@ export const getSubjectsByUserEnrolledClassesApi = async (
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );

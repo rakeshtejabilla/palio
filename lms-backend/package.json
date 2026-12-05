@@ -65,12 +65,14 @@
     "mongoose": "^8.9.5",
     "nodemailer": "^7.0.3",
     "nodemailer-express-handlebars": "^7.0.0",
+    "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "pg": "^8.13.1",
     "razorpay": "^2.9.4",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.8.1",
     "socket.io": "^4.7.5",
+    "typeorm": "^0.3.27",
     "unzipper": "^0.12.3",
     "uuid": "^11.0.3"
   },
@@ -102,7 +104,6 @@
     "ts-loader": "^9.4.3",
     "ts-node": "^10.9.1",
     "tsconfig-paths": "^4.2.0",
-    "typeorm": "^0.3.27",
     "typescript": "^5.1.3"
   },
   "jest": {

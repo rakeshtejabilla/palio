@@ -7,6 +7,7 @@ import {
   UseGuards,
   BadRequestException,
   Req,
+  Optional,
 } from '@nestjs/common';
 import { Request } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -22,7 +23,7 @@ const uploadsBaseDir =
 
 @Controller('cloud/files')
 export class CloudFileUploadController {
-  constructor(private readonly curriculumService: CloudCurriculumService) {}
+  constructor(@Optional() private readonly curriculumService?: CloudCurriculumService) {}
 
   @Post('upload-simulation')
   @UseGuards(JwtAuthGuard, RolesGuard)

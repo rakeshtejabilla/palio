@@ -37,7 +37,7 @@ export const getAllClassesApi = async () => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -56,7 +56,7 @@ export const getUserEnrollmentApi = async (userId) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -75,7 +75,7 @@ export const getEnrolledUsersByClassIdApi = async (classId) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -109,7 +109,7 @@ export const assignClassToUserApi = async (userId, classId) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -124,7 +124,7 @@ export const assignSubjectToUserApi = async (userId, subjectId) => {
     const { data } = await axiosInstance.post(
       "/",
       { query: assignSubjectToUserQuery(userId, subjectId) },
-      { headers: { Authorization: `Bearer ${accessToken}` } }
+      { headers: { Authorization: `Bearer ${window.localStorage.getItem("token")}` } }
     );
     return data;
   } catch (error) {
@@ -141,7 +141,7 @@ export const assignSubjectToTeacherApi = async (
     const { data } = await axiosInstance.post(
       "/",
       { query: assignSubjectToTeacherQuery(teacherId, subjectIds) },
-      { headers: { Authorization: `Bearer ${accessToken}` } }
+      { headers: { Authorization: `Bearer ${window.localStorage.getItem("token")}` } }
     );
     return data;
   } catch (error) {
@@ -170,7 +170,7 @@ export const assignTopicToUserApi = async (userId, topicId) => {
     const { data } = await axiosInstance.post(
       "/",
       { query: assignTopicToUserQuery(userId, topicId) },
-      { headers: { Authorization: `Bearer ${accessToken}` } }
+      { headers: { Authorization: `Bearer ${window.localStorage.getItem("token")}` } }
     );
     return data;
   } catch (error) {
@@ -184,7 +184,7 @@ export const assignSubTopicToUserApi = async (userId, subTopicId) => {
     const { data } = await axiosInstance.post(
       "/",
       { query: assignSubTopicToUserQuery(userId, subTopicId) },
-      { headers: { Authorization: `Bearer ${accessToken}` } }
+      { headers: { Authorization: `Bearer ${window.localStorage.getItem("token")}` } }
     );
     return data;
   } catch (error) {
@@ -198,7 +198,7 @@ export const assignDeepTopicToUserApi = async (userId, deepTopicId) => {
     const { data } = await axiosInstance.post(
       "/",
       { query: assignDeepTopicToUserQuery(userId, deepTopicId) },
-      { headers: { Authorization: `Bearer ${accessToken}` } }
+      { headers: { Authorization: `Bearer ${window.localStorage.getItem("token")}` } }
     );
     return data;
   } catch (error) {
@@ -222,7 +222,7 @@ export const assignTopicSubTopicDeepTopicToUserApi = async (
           subjectId
         ),
       },
-      { headers: { Authorization: `Bearer ${accessToken}` } }
+      { headers: { Authorization: `Bearer ${window.localStorage.getItem("token")}` } }
     );
     return data;
   } catch (error) {
@@ -240,7 +240,7 @@ export const assignTopicSubTopicDeepTopicToUserApi = async (
 //       `${baseUrl.VITE_LLM_BACKEND_BASE_URL_REST}/sub-topic/adminJoinMeeting/${subTopicId}`,
 //       {
 //         headers: {
-//           Authorization: `Bearer ${accessToken}`,
+//           Authorization: `Bearer ${window.localStorage.getItem("token")}`,
 //         },
 //       }
 //     );
@@ -417,7 +417,7 @@ export const assignTopicSubTopicDeepTopicToUserApi = async (
 // //         responseType: 'blob',
 // //         headers: {
 // //           "Content-Type": "application/zip",
-// //           Authorization: `Bearer ${accessToken}`,
+// //           Authorization: `Bearer ${window.localStorage.getItem("token")}`,
 // //         },
 // //       }
 // //     );
@@ -457,7 +457,7 @@ export const assignTopicSubTopicDeepTopicToUserApi = async (
 //         responseType: 'blob',
 //         headers: {
 //           "Content-Type": "application/zip",
-//           Authorization: `Bearer ${accessToken}`,
+//           Authorization: `Bearer ${window.localStorage.getItem("token")}`,
 //         },
 //       }
 //     );

@@ -18,7 +18,7 @@ export const getAllDeepTopicsBySubTopicIdApi = async (subTopicId) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -37,7 +37,7 @@ export const getEnrolledUsersByDeepTopicIdApi = async (deepTopicId) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
@@ -56,7 +56,7 @@ export const assignDeepTopicToUserApi = async (userId, deepTopicId) => {
       },
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${window.localStorage.getItem("token")}`,
         },
       }
     );
