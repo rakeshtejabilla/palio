@@ -281,6 +281,25 @@ export class FileUploadService {
       console.warn('Error querying deep topic simulation_url:', err);
     }
 
+    // Show learners the deep topic name rather than the stored file name.
+    // With several files, number them so they stay distinguishable.
+    try {
+      const numericDeepTopicId = parseInt(deepTopicId, 10);
+      const dt = isNaN(numericDeepTopicId)
+        ? null
+        : await this.deepTopicRepo.findOne({
+            where: { id: numericDeepTopicId },
+          });
+      if (dt?.name) {
+        results.forEach((r, i) => {
+          r.display_name =
+            results.length > 1 ? `${dt.name} (${i + 1})` : dt.name;
+        });
+      }
+    } catch (err) {
+      console.warn('Error resolving deep topic name:', err);
+    }
+
     return results;
   }
 

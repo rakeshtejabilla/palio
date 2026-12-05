@@ -157,7 +157,7 @@ const LearningPage = () => {
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <ListItemText
                         primary={
-                          <Tooltip title={file.filename} arrow placement="top">
+                          <Tooltip title={file.display_name || file.filename} arrow placement="top">
                             <Typography
                               variant="h6"
                               sx={{
@@ -169,7 +169,7 @@ const LearningPage = () => {
                                 display: "block", // IMPORTANT
                               }}
                             >
-                              {file.filename}
+                              {file.display_name || file.filename}
                             </Typography>
                           </Tooltip>
                         }
@@ -234,9 +234,9 @@ const LearningPage = () => {
           </Button>
           
           {activeTab === 0 ? (
-            <SimulationViewerPage url={selectedFile.fullUrl} filename={selectedFile.filename} />
+            <SimulationViewerPage url={selectedFile.fullUrl} filename={selectedFile.display_name || selectedFile.filename} />
           ) : (
-            <VideoPage url={selectedFile.fullUrl} filename={selectedFile.filename} />
+            <VideoPage url={selectedFile.fullUrl} filename={selectedFile.display_name || selectedFile.filename} />
           )}
         </Box>
       )}

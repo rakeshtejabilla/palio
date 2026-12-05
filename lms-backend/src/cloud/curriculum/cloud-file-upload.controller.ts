@@ -58,9 +58,18 @@ export class CloudFileUploadController {
       fs.mkdirSync(targetDir, { recursive: true });
     }
 
-    // Generate safe clean filename: <deep_topic_id>_<timestamp>_<clean_filename>
-    const sanitizedName = originalName.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const fileName = `${numericId}_${Date.now()}_${sanitizedName}`;
+    // Name the file after its deep topic: <Deep_Topic_Name>_<deep_topic_id>_<timestamp><ext>
+    // (id keeps names unique across topics; timestamp makes a re-upload a new URL,
+    // because these files are served with a 1-year browser cache)
+    const deepTopic = await this.curriculumService.findDeepTopicById(numericId);
+    const safeTopicName =
+      (deepTopic.name || 'simulation')
+        .trim()
+        .replace(/[^a-zA-Z0-9-]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 80) || 'simulation';
+    const safeExt = ext.replace(/[^a-z0-9.]/g, '');
+    const fileName = `${safeTopicName}_${numericId}_${Date.now()}${safeExt}`;
     const filePath = path.join(targetDir, fileName);
 
     // Write single file

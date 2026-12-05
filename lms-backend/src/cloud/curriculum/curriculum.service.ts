@@ -155,6 +155,12 @@ export class CloudCurriculumService {
     return this.deepTopicRepo.save(newDeepTopic);
   }
 
+  async findDeepTopicById(deepTopicId: number): Promise<CloudDeepTopic> {
+    const deepTopic = await this.deepTopicRepo.findOneBy({ id: deepTopicId });
+    if (!deepTopic) throw new NotFoundException(`DeepTopic with ID ${deepTopicId} not found`);
+    return deepTopic;
+  }
+
   async updateDeepTopicSimulation(deepTopicId: number, simulationUrl: string | null): Promise<CloudDeepTopic> {
     const deepTopic = await this.deepTopicRepo.findOneBy({ id: deepTopicId });
     if (!deepTopic) throw new NotFoundException(`DeepTopic with ID ${deepTopicId} not found`);
