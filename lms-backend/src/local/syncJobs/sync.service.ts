@@ -521,6 +521,38 @@ export class SyncService {
     return syncJob;
   }
 
+  /**
+   * Run a Pull/Push that was requested on the cloud site and wait for the result
+   */
+  async runCloudRequest(
+    direction: SyncDirection,
+    entities: SyncEntity[],
+    schoolId: string,
+    userId: string,
+    userRole: string,
+    userToken: string,
+  ): Promise<SyncJob> {
+    const isPush = direction === SyncDirection.PUSH;
+    const syncJob = await this.syncJobRepository.save(
+      this.syncJobRepository.create({
+        school_id: schoolId,
+        initiated_by_user_id: userId,
+        initiated_by_role: userRole,
+        initiated_from: 'cloud',
+        direction: isPush ? SyncDirection.PUSH : SyncDirection.PULL,
+        status: SyncStatus.PENDING,
+        current_step: 'Requested on the cloud site',
+      }),
+    );
+    const input = { entities, batchSize: 100 };
+    if (isPush) {
+      await this.executePushSync(syncJob, input, schoolId, userToken);
+    } else {
+      await this.executePullSync(syncJob, input, schoolId, userToken);
+    }
+    return this.syncJobRepository.findOneByOrFail({ id: syncJob.id });
+  }
+
   private getStrategyForEntity(
     entityName: SyncEntity,
     context: SyncStrategyContext,

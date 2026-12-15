@@ -12,16 +12,14 @@ import {
 } from "@mui/material";
 import { CloudDownload, BookOpen } from "lucide-react";
 import { useState, useEffect } from "react";
-import { startPullSyncApi, getSyncJobApi } from "../../service/services/localSyncJobsApi";
+import { startPullSyncApi, waitForSyncJobApi, describeSyncJob } from "../../service/services/localSyncJobsApi";
 import { getSchoolAllocatedSubjectsAPI } from "../../service/services/cloud/curriculumService";
-import { useNavigate } from "react-router-dom";
 import { getCurrentUser } from "../../utils/getCurrentUser";
 
 const PalioSchoolAdminCloudPage = () => {
   const [isBtnLoading, setBtnloading] = useState(false);
   const [allocatedSubjects, setAllocatedSubjects] = useState([]);
   const [loadingSubjects, setLoadingSubjects] = useState(false);
-  const navigate = useNavigate();
 
   const [toast, setToast] = useState({
     open: false,
@@ -30,6 +28,7 @@ const PalioSchoolAdminCloudPage = () => {
   });
 
   const currentUser = getCurrentUser();
+  const isCloudSession = currentUser?.origin === "cloud";
 
   useEffect(() => {
     if (currentUser?.school_id) {
@@ -58,52 +57,18 @@ const PalioSchoolAdminCloudPage = () => {
           "USER_QUESTION_STATS",
           "USER_DEEP_TOPIC_SUMMARY",
         ]);
-        const jobId = res?.data?.pullDataFromCloud?.id;
+        if (res?.errors?.length) {
+          throw new Error(res.errors[0].message);
+        }
 
         setToast({
           open: true,
-          message: "Syncing data to local LMS... Please wait.",
+          message: "Pull requested. Waiting for the school's local server...",
           severity: "info",
         });
-
-        // Poll job status until complete or failed
-        let isDone = false;
-        let attempts = 0;
-        while (!isDone && attempts < 15) {
-          await new Promise((r) => setTimeout(r, 1000));
-          attempts++;
-          try {
-            if (jobId) {
-              const statusRes = await getSyncJobApi(jobId);
-              const job = statusRes?.data?.getSyncJob;
-              if (job?.status === "COMPLETED") {
-                isDone = true;
-                setToast({
-                  open: true,
-                  message: "Data pulled successfully! Redirecting to local login...",
-                  severity: "success",
-                });
-                break;
-              } else if (job?.status === "FAILED") {
-                isDone = true;
-                setToast({
-                  open: true,
-                  message: `Sync failed: ${job?.error_message || "Unknown error"}`,
-                  severity: "error",
-                });
-                setBtnloading(false);
-                return;
-              }
-            }
-          } catch (e) {
-            console.error("Polling error:", e);
-          }
-        }
-
-        setTimeout(() => {
-          navigate("/login");
-          localStorage.removeItem("token");
-        }, 1800);
+        // The school's local server picks up the request and runs the pull
+        const job = await waitForSyncJobApi(res?.data?.pullDataFromCloud?.id, 60);
+        setToast({ open: true, ...describeSyncJob(job, "Pull", isCloudSession) });
       }
     } catch (error) {
       setToast({
@@ -201,7 +166,7 @@ const PalioSchoolAdminCloudPage = () => {
             )}
           </Button>
           <Typography fontSize="14px" sx={{ pt: 1.5, color: "gray" }}>
-            Pulls allocated curriculum, questions, schools, and users into your local offline database.
+            Pulls allocated curriculum, questions, schools, and users into your local offline database. Your school's local server must be online with its admin logged in.
           </Typography>
         </Box>
       </Box>

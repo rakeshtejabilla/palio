@@ -1,6 +1,8 @@
 import { Module, DynamicModule, Logger } from '@nestjs/common';
 import { CloudPortalService } from './cloud-portal.service';
 import { CloudPortalResolver } from './cloud-portal.resolver';
+import { SyncRequestService } from './sync-request.service';
+import { SyncRequestResolver } from './sync-request.resolver';
 import { AuthModule } from '../auth/auth.module';
 import { LLMModule } from '../llm/llm.module';
 
@@ -20,7 +22,12 @@ export class CloudPortalModule {
     return {
       module: CloudPortalModule,
       imports: [AuthModule.forRoot(true), LLMModule.forRoot(true)],
-      providers: [CloudPortalService, CloudPortalResolver],
+      providers: [
+        CloudPortalService,
+        CloudPortalResolver,
+        SyncRequestService,
+        SyncRequestResolver,
+      ],
       exports: [CloudPortalService],
     };
   }

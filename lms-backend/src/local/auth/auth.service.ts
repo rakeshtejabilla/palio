@@ -2,6 +2,7 @@ import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UserService } from '../user/user.service';
 import { SyncService } from '../syncJobs/sync.service';
+import { CloudRequestPoller } from '../syncJobs/cloud-request-poller.service';
 import { CloudAPIService } from '../../common/services/cloud-api.service';
 import * as bcrypt from 'bcrypt';
 import { LoginResponse } from '../../common/dto/login-response.dto';
@@ -14,6 +15,7 @@ export class AuthService {
     private userService: UserService,
     private jwtService: JwtService,
     private syncService: SyncService,
+    private cloudRequestPoller: CloudRequestPoller,
   ) {}
 
   async validateUser(email: string, pass: string) {
@@ -90,8 +92,20 @@ export class AuthService {
       school_id: user.school ? user.school.id : null,
       school_name: user.school ? user.school.name : null,
     };
+    const accessToken = this.jwtService.sign(payload);
+
+    // Pick up Pull/Push requests this school clicked on the cloud site
+    if (payload.role === 'admin' && payload.school_id) {
+      this.cloudRequestPoller.start({
+        token: accessToken,
+        schoolId: payload.school_id,
+        userId: user.id,
+        role: payload.role,
+      });
+    }
+
     return {
-      access_token: this.jwtService.sign(payload),
+      access_token: accessToken,
       user_id: user.id,
       email: user.email,
       login_id: user.login_id,

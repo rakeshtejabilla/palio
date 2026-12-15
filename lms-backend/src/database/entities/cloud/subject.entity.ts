@@ -56,6 +56,10 @@ export class CloudSubject {
   @JoinColumn({ name: 'class_id' })
   class: CloudClass;
 
+  // Not a DB column: filled by CloudPortalService.getAllSubjects (same as the local entity)
+  @Field(() => String, { nullable: true })
+  class_name?: string;
+
   @Field(() => [CloudTopic], { nullable: true })
   @OneToMany(() => CloudTopic, (topic) => topic.subject)
   topics: CloudTopic[];

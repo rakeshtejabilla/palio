@@ -38,6 +38,30 @@ export class CloudAPIService {
 
   constructor(private config: CloudAPIConfig) {}
 
+  // ─── Pull/Push requested on the cloud site ──────────────────────────────────
+
+  async claimSyncRequests(): Promise<
+    Array<{ id: string; direction: any; entities: any[] }>
+  > {
+    const res = await this.makeGraphQLRequest(
+      `mutation { claimSyncRequests { id direction entities } }`,
+    );
+    return res.data.claimSyncRequests;
+  }
+
+  async completeSyncRequest(
+    id: string,
+    success: boolean,
+    errorMessage?: string,
+  ): Promise<void> {
+    await this.makeGraphQLRequest(
+      `mutation ($id: String!, $success: Boolean!, $errorMessage: String) {
+        completeSyncRequest(id: $id, success: $success, errorMessage: $errorMessage)
+      }`,
+      { id, success, errorMessage },
+    );
+  }
+
   // ─── PULL queries ───────────────────────────────────────────────────────────
 
   async pullSchool(lastPullAt?: Date): Promise<{

@@ -38,7 +38,8 @@ import { CloudDownloadIcon, CloudUploadIcon } from "lucide-react";
 import {
   startPullSyncApi,
   startPushSyncApi,
-  getSyncJobApi,
+  waitForSyncJobApi,
+  describeSyncJob,
 } from "../../service/services/localSyncJobsApi";
 import { useNetworkStatus } from "../../context/NetworkStatusContext";
 import { getCurrentUser } from "../../utils/getCurrentUser";
@@ -61,6 +62,8 @@ function HeaderComponent({ selectedTab, hideTabs }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { isOnline } = useNetworkStatus();
+  // On the cloud site Pull/Push are requests that the school's local server runs
+  const isCloudSession = currentUser?.origin === "cloud";
   const [anchorElNav, setAnchorElNav] = useState(null);
   const [anchorElUser, setAnchorElUser] = useState(null);
   // const [cartCount, setCartCount] = useState(0);
@@ -278,44 +281,17 @@ function HeaderComponent({ selectedTab, hideTabs }) {
       const jobId = res?.data?.pullDataFromCloud?.id;
       setToast({
         open: true,
-        message: "Syncing latest curriculum and data from cloud... Please wait.",
+        message: isCloudSession
+          ? "Pull requested. Waiting for the school's local server..."
+          : "Syncing latest curriculum and data from cloud... Please wait.",
         severity: "info",
       });
 
-      // Poll job status until complete or failed
-      let isDone = false;
-      let attempts = 0;
-      while (!isDone && attempts < 25) {
-        await new Promise((r) => setTimeout(r, 1000));
-        attempts++;
-        try {
-          if (jobId) {
-            const statusRes = await getSyncJobApi(jobId);
-            const job = statusRes?.data?.getSyncJob;
-            if (job?.status === "COMPLETED") {
-              isDone = true;
-              setToast({
-                open: true,
-                message: "Curriculum and data synced successfully! Refreshing view...",
-                severity: "success",
-              });
-              setTimeout(() => {
-                window.location.reload();
-              }, 1200);
-              break;
-            } else if (job?.status === "FAILED") {
-              isDone = true;
-              setToast({
-                open: true,
-                message: `Sync failed: ${job?.error_message || "Unknown error"}`,
-                severity: "error",
-              });
-              break;
-            }
-          }
-        } catch (e) {
-          console.error("Polling error:", e);
-        }
+      // Local servers sync right away; a cloud request waits for the school server
+      const job = await waitForSyncJobApi(jobId, isCloudSession ? 60 : 25);
+      setToast({ open: true, ...describeSyncJob(job, "Pull", isCloudSession) });
+      if (!isCloudSession && job?.status === "COMPLETED" && !job.error_message) {
+        setTimeout(() => window.location.reload(), 1200);
       }
     } catch (error) {
       console.error("Error during cloud pull:", error);
@@ -347,52 +323,15 @@ function HeaderComponent({ selectedTab, hideTabs }) {
       const jobId = res?.data?.pushDataToCloud?.id;
       setToast({
         open: true,
-        message: "Pushing data to cloud... Please wait.",
+        message: isCloudSession
+          ? "Push requested. Waiting for the school's local server..."
+          : "Pushing data to cloud... Please wait.",
         severity: "info",
       });
 
-      // Poll job status until complete or failed
-      let isDone = false;
-      let attempts = 0;
-      while (!isDone && attempts < 25) {
-        await new Promise((r) => setTimeout(r, 1000));
-        attempts++;
-        try {
-          if (jobId) {
-            const statusRes = await getSyncJobApi(jobId);
-            const job = statusRes?.data?.getSyncJob;
-            if (job?.status === "COMPLETED") {
-              isDone = true;
-              // The job is marked COMPLETED even when entities failed; their
-              // errors are collected in error_message.
-              setToast(
-                job?.error_message
-                  ? {
-                      open: true,
-                      message: `Push finished with errors: ${job.error_message}`,
-                      severity: "error",
-                    }
-                  : {
-                      open: true,
-                      message: "Data pushed to cloud successfully!",
-                      severity: "success",
-                    }
-              );
-              break;
-            } else if (job?.status === "FAILED") {
-              isDone = true;
-              setToast({
-                open: true,
-                message: `Push failed: ${job?.error_message || "Unknown error"}`,
-                severity: "error",
-              });
-              break;
-            }
-          }
-        } catch (e) {
-          console.error("Polling error:", e);
-        }
-      }
+      // Local servers sync right away; a cloud request waits for the school server
+      const job = await waitForSyncJobApi(jobId, isCloudSession ? 60 : 25);
+      setToast({ open: true, ...describeSyncJob(job, "Push", isCloudSession) });
     } catch (error) {
       console.error("Error during cloud push:", error);
       setToast({
