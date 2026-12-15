@@ -99,8 +99,26 @@ export const createCloudDeepTopicAPI = async (sub_topic_id, name, simulation_url
   return data;
 };
 
+// Excel returns numeric cells as numbers, but these fields are GraphQL Strings;
+// a single number would make the server reject the whole import.
+const QUESTION_TEXT_FIELDS = [
+  'question', 'answer', 'solution', 'difficulty_level',
+  'label1', 'label2', 'label3', 'label4',
+];
+const withTextFields = (question) => {
+  const result = { ...question };
+  QUESTION_TEXT_FIELDS.forEach((field) => {
+    if (result[field] !== undefined && result[field] !== null) {
+      result[field] = String(result[field]);
+    }
+  });
+  if (Array.isArray(result.options)) {
+    result.options = result.options.map((o) => (typeof o === 'number' || typeof o === 'boolean' ? String(o) : o));
+  }
+  return result;
+};
+
 export const bulkCreateCloudQuestionsAPI = async (questions) => {
-  const token = window.localStorage.getItem('token');
   const mutation = `
     mutation BulkCreateQuestions($input: BulkCreateCloudPracticeQuestionsInput!) {
       bulkCreateCloudPracticeQuestions(input: $input) {
@@ -113,7 +131,7 @@ export const bulkCreateCloudQuestionsAPI = async (questions) => {
   const { data } = await cloudAxiosInstance.post('/', {
     query: mutation,
     variables: {
-      input: { questions },
+      input: { questions: questions.map(withTextFields) },
     },
   });
   // GraphQL reports resolver/database failures with HTTP 200 + `errors`;
@@ -305,5 +323,8 @@ export const createCloudPracticeQuestionAPI = async (input) => {
     query,
     variables: { input },
   });
+  if (data?.errors?.length) {
+    throw new Error(data.errors.map((e) => e.message).join('; '));
+  }
   return data;
 };

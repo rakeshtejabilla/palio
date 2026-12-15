@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { CloudBackupService } from './cloud/backup/backup.service';
@@ -10,9 +11,11 @@ async function bootstrap() {
   // Check if Cloud DB is empty and auto-restore from Google Drive (rclone) before TypeORM initializes
   await CloudBackupService.restoreIfDatabaseEmpty();
   const dynamicModule = await AppModule.forRoot();
-  const app = await NestFactory.create(dynamicModule, {
+  const app = await NestFactory.create<NestExpressApplication>(dynamicModule, {
     logger: ['error', 'warn', 'log', 'debug', 'verbose'],
   });
+  // Default is 100kb, which rejects bulk question imports with HTTP 413
+  app.useBodyParser('json', { limit: '20mb' });
   const portNumber = process.env.SERVER_PORT;
 
   app.useGlobalPipes(
