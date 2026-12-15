@@ -1,22 +1,60 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { School } from '../../database/entities/cloud/school.entity';
 import { CreateSchoolInput } from './dto/create-school.input';
+import { generateUniqueSchoolCode } from '../../common/utils/login-id.util';
 
 @Injectable()
-export class SchoolService {
+export class SchoolService implements OnModuleInit {
+  private readonly logger = new Logger(SchoolService.name);
+
   constructor(
     @InjectRepository(School, 'cloud') // ⚠️ connection name
     private readonly repo: Repository<School>,
   ) {}
+
+  async onModuleInit() {
+    await this.backfillSchoolCodes();
+  }
+
+  async backfillSchoolCodes(): Promise<void> {
+    try {
+      const allSchools = await this.repo.find({ order: { created_at: 'ASC' } });
+      const existingCodes = allSchools
+        .map((s) => s.school_code)
+        .filter(Boolean) as string[];
+
+      for (const school of allSchools) {
+        if (!school.school_code) {
+          const code = generateUniqueSchoolCode(school.name, existingCodes);
+          existingCodes.push(code);
+          await this.repo.update({ id: school.id }, { school_code: code });
+          this.logger.log(
+            `Backfilled school_code=${code} for school "${school.name}"`,
+          );
+        }
+      }
+    } catch (err) {
+      this.logger.warn(`Could not backfill school_codes: ${err.message}`);
+    }
+  }
 
   async findAll(): Promise<School[]> {
     return this.repo.find();
   }
 
   async createSchool(input: CreateSchoolInput): Promise<School> {
-    const school = this.repo.create(input);
+    const existing = await this.repo.find({ select: ['school_code'] });
+    const existingCodes = existing
+      .map((s) => s.school_code)
+      .filter(Boolean) as string[];
+    const schoolCode = generateUniqueSchoolCode(input.name, existingCodes);
+
+    const school = this.repo.create({
+      ...input,
+      school_code: schoolCode,
+    });
     return this.repo.save(school);
   }
 

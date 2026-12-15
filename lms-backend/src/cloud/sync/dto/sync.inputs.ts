@@ -33,6 +33,9 @@ export class CloudSchoolPayload {
   name: string;
 
   @Field({ nullable: true })
+  school_code?: string;
+
+  @Field({ nullable: true })
   sync_status?: string;
 
   @Field({ nullable: true })
@@ -57,6 +60,9 @@ export class PullSchoolResponse {
 export class PushUserRecord {
   @Field()
   universal_id: string;
+
+  @Field({ nullable: true })
+  login_id?: string;
 
   @Field()
   email: string;
@@ -96,6 +102,9 @@ export class CloudUserPayload {
 
   @Field()
   universal_id: string;
+
+  @Field({ nullable: true })
+  login_id?: string;
 
   @Field()
   email: string;

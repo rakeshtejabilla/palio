@@ -168,12 +168,16 @@ const CloudLoginComponent = () => {
       }
 
       if (data?.cloudLogin && data?.cloudLogin?.access_token) {
-        if (data.cloudLogin.role === "superadmin") {
-          localStorage.setItem("token", data.cloudLogin.access_token);
+        const { access_token, role } = data.cloudLogin;
+        if (role === "superadmin" || role === "admin") {
+          localStorage.setItem("token", access_token);
           navigate("/cloud/dashboard");
-        } else if (data.cloudLogin.role === "admin") {
-          localStorage.setItem("token", data.cloudLogin.access_token);
-          navigate("/cloud/dashboard");
+        } else if (role === "teacher") {
+          localStorage.setItem("token", access_token);
+          navigate("/teacher/palio_management");
+        } else if (role === "student") {
+          localStorage.setItem("token", access_token);
+          navigate("/student/subjects");
         } else {
           throw [
             { message: "Unauthorized: You do not have access to this portal." },
@@ -261,7 +265,11 @@ const CloudLoginComponent = () => {
         <TextField
           sx={{ height: "65px" }}
           id="emailId"
-          label={setupRequired ? "Super Admin Email Id*" : "Username (or) Email Id*"}
+          label={
+            setupRequired
+              ? "Super Admin Email Id*"
+              : "Login ID (e.g. GW-S0001) or Email Id*"
+          }
           fullWidth={true}
           slotProps={{
             input: {

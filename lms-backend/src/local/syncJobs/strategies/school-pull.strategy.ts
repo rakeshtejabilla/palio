@@ -72,6 +72,7 @@ export class SchoolPullStrategy extends BaseSyncStrategy {
           { id: cloudSchool.id },
           {
             name: cloudSchool.name,
+            school_code: (cloudSchool as any).school_code,
             sync_status: 'synced',
             updated_at: cloudSchool.updated_at
               ? new Date(cloudSchool.updated_at)
@@ -85,6 +86,7 @@ export class SchoolPullStrategy extends BaseSyncStrategy {
         const localSchool = localSchoolRepo.create({
           id: cloudSchool.id,
           name: cloudSchool.name,
+          school_code: (cloudSchool as any).school_code,
           sync_status: 'synced',
           created_at: cloudSchool.created_at
             ? new Date(cloudSchool.created_at)

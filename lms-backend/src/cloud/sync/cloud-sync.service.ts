@@ -76,6 +76,7 @@ export class CloudSyncService {
       school: {
         id: school.id,
         name: school.name,
+        school_code: school.school_code,
         sync_status: 'synced',
         created_at: school.created_at,
         updated_at: school.updated_at,
@@ -113,6 +114,7 @@ export class CloudSyncService {
     const payload: CloudUserPayload[] = users.map((u) => ({
       cloud_id: u.id,
       universal_id: u.universal_id,
+      login_id: u.login_id,
       email: u.email,
       first_name: u.first_name,
       last_name: u.last_name,
@@ -505,6 +507,7 @@ export class CloudSyncService {
               { universal_id: rec.universal_id },
               {
                 email: rec.email,
+                login_id: rec.login_id ?? existing.login_id,
                 first_name: rec.first_name,
                 last_name: rec.last_name,
                 is_active: rec.is_active,
@@ -520,6 +523,7 @@ export class CloudSyncService {
 
           const cloudUser = userRepo.create({
             universal_id: rec.universal_id,
+            login_id: rec.login_id,
             email: rec.email,
             first_name: rec.first_name,
             last_name: rec.last_name,

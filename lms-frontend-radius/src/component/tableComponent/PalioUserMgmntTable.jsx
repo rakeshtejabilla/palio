@@ -75,6 +75,11 @@ const style = {
 
 const columns = [
   {
+    width: 32,
+    label: "Login ID",
+    dataKey: "login_id",
+  },
+  {
     width: 45,
     label: "Name",
     dataKey: "first_name",

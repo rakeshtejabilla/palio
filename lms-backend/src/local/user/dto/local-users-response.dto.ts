@@ -128,6 +128,9 @@ export class LocalUsersResponse {
   @Field()
   universal_id: string;
 
+  @Field({ nullable: true })
+  login_id?: string;
+
   @Field(() => SimplifiedSchool, { nullable: true })
   school?: SimplifiedSchool;
 

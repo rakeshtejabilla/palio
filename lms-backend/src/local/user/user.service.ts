@@ -1,11 +1,17 @@
 import {
   Injectable,
+  Logger,
   NotFoundException,
+  OnModuleInit,
   UnauthorizedException,
   BadRequestException,
   ConflictException,
   Optional,
 } from '@nestjs/common';
+import {
+  generateNextLoginId,
+  generateUniqueSchoolCode,
+} from '../../common/utils/login-id.util';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { Repository, DataSource, In, IsNull } from 'typeorm';
 import { User } from '../../database/entities/local/user.entity';
@@ -29,7 +35,9 @@ import { UpdateUserDto } from './dto/update-user.input';
 import { Inject, forwardRef } from '@nestjs/common';
 
 @Injectable()
-export class UserService {
+export class UserService implements OnModuleInit {
+  private readonly logger = new Logger(UserService.name);
+
   constructor(
     @InjectRepository(User, 'local') private userRepo: Repository<User>,
     @InjectRepository(Role, 'local') private roleRepo: Repository<Role>,
@@ -43,6 +51,55 @@ export class UserService {
     private subjectsService: SubjectsService,
     @Optional() @InjectDataSource('cloud') private cloudDataSource?: DataSource,
   ) {}
+
+  async onModuleInit() {
+    await this.backfillSchoolAndLoginIds();
+  }
+
+  private async ensureSchoolCode(school: School): Promise<string> {
+    if (school.school_code) return school.school_code;
+    const allSchools = await this.schoolRepo.find({ select: ['school_code'] });
+    const codes = allSchools
+      .map((s) => s.school_code)
+      .filter(Boolean) as string[];
+    const code = generateUniqueSchoolCode(school.name, codes);
+    await this.schoolRepo.update({ id: school.id }, { school_code: code });
+    school.school_code = code;
+    return code;
+  }
+
+  async backfillSchoolAndLoginIds(): Promise<void> {
+    try {
+      const schools = await this.schoolRepo.find({ order: { created_at: 'ASC' } });
+      for (const s of schools) {
+        await this.ensureSchoolCode(s);
+      }
+
+      const usersWithoutId = await this.userRepo
+        .createQueryBuilder('user')
+        .leftJoinAndSelect('user.school', 'school')
+        .leftJoinAndSelect('user.role', 'role')
+        .where('user.login_id IS NULL')
+        .andWhere('user.school_id IS NOT NULL')
+        .orderBy('user.created_at', 'ASC')
+        .getMany();
+
+      for (const u of usersWithoutId) {
+        if (!u.school || !u.role) continue;
+        const schoolCode = await this.ensureSchoolCode(u.school);
+        const loginId = await generateNextLoginId(
+          this.dataSource,
+          u.school.id,
+          schoolCode,
+          u.role.name,
+        );
+        await this.userRepo.update({ id: u.id }, { login_id: loginId });
+        this.logger.log(`Backfilled local login_id=${loginId} for ${u.email}`);
+      }
+    } catch (err) {
+      this.logger.warn(`Could not backfill local login_ids: ${err.message}`);
+    }
+  }
 
   // Common function to handle class assignments with rollback on failure
   private async assignClassesWithRollback(
@@ -184,6 +241,24 @@ export class UserService {
     return users.map((user) => this.transformUserToSimplifiedResponse(user));
   }
 
+  async findByIdentifier(identifier: string): Promise<User | null> {
+    if (!identifier) return null;
+    const clean = identifier.trim();
+
+    const byLoginId = await this.userRepo
+      .createQueryBuilder('user')
+      .leftJoinAndSelect('user.role', 'role')
+      .leftJoinAndSelect('user.school', 'school')
+      .leftJoinAndSelect('user.batchEnrollments', 'batchEnrollments')
+      .leftJoinAndSelect('batchEnrollments.batch', 'batch')
+      .where('LOWER(user.login_id) = LOWER(:id)', { id: clean })
+      .getOne();
+
+    if (byLoginId) return byLoginId;
+
+    return this.findByEmail(clean);
+  }
+
   async findByEmail(email: string): Promise<User | null> {
     if (!email) return null;
     const cleanEmail = email.trim().toLowerCase();
@@ -216,6 +291,7 @@ export class UserService {
     return {
       id: user.id,
       universal_id: user.universal_id,
+      login_id: user.login_id,
       school: user.school
         ? {
             id: user.school.id,
@@ -290,22 +366,6 @@ export class UserService {
     await queryRunner.startTransaction();
 
     try {
-      // Check if email already exists in this school
-      const existingUser = await queryRunner.manager.findOne(User, {
-        where: {
-          email: input.email,
-          school: { id: authUser.school_id },
-        },
-        relations: ['school'],
-      });
-
-      if (existingUser) {
-        throw new ConflictException(
-          `User with email '${input.email}' already exists in this school.`,
-        );
-      }
-
-      // Verify teacher role exists
       const role = await queryRunner.manager.findOne(Role, {
         where: { name: 'teacher' },
       });
@@ -321,6 +381,14 @@ export class UserService {
         throw new NotFoundException('School not found');
       }
 
+      const schoolCode = await this.ensureSchoolCode(school);
+      const loginId = await generateNextLoginId(
+        this.dataSource,
+        school.id,
+        schoolCode,
+        'teacher',
+      );
+
       // Create the teacher user
       const hashedPassword = await bcrypt.hash(input.password, 10);
       const user = queryRunner.manager.create(User, {
@@ -331,6 +399,7 @@ export class UserService {
         school,
         role,
         universal_id: uuidv4(),
+        login_id: loginId,
       });
 
       const savedUser = await queryRunner.manager.save(User, user);
@@ -426,22 +495,7 @@ export class UserService {
         }
       }
 
-      // Check for duplicate emails within the batch
-      const duplicateInBatch = inputs.findIndex(
-        (otherInput, otherIndex) =>
-          otherIndex !== i && otherInput.email === input.email,
-      );
-      if (duplicateInBatch !== -1) {
-        validationErrors.push({
-          index: i,
-          email: input.email,
-          error: 'Duplicate email found in batch',
-        });
-        continue;
-      }
-
-      // Note: We'll check for existing users and enrollments later in the transaction
-      // to handle the case where users exist but need new academic year enrollments
+      // Note: duplicate emails are allowed because each student gets a unique sequential login_id (e.g. GW-S0001)
     }
 
     // If any validation errors, return them without creating any students
@@ -502,13 +556,19 @@ export class UserService {
       const processedUsers = [];
       const enrollmentErrors = [];
 
+      const schoolCode = await this.ensureSchoolCode(school);
+      let newStudentOffset = 0;
+
       // Process each input
       for (let i = 0; i < inputs.length; i++) {
         const input = inputs[i];
 
-        // Check if user already exists
+        // Match existing student only if email AND full name match (so same-email different students get separate login_ids)
         const existingUser = existingUsers.find(
-          (user) => user.email === input.email,
+          (user) =>
+            user.email === input.email &&
+            user.first_name?.toLowerCase() === input.first_name?.toLowerCase() &&
+            user.last_name?.toLowerCase() === input.last_name?.toLowerCase(),
         );
 
         if (existingUser) {
@@ -548,8 +608,15 @@ export class UserService {
             processedUsers.push(existingUser);
           }
         } else {
-          // User doesn't exist, create new user
+          // User doesn't exist, create new user with unique sequential login_id
           const hashedPassword = await bcrypt.hash(input.password, 10);
+          const loginId = await generateNextLoginId(
+            this.dataSource,
+            school.id,
+            schoolCode,
+            'student',
+            newStudentOffset++,
+          );
 
           const user = this.userRepo.create({
             email: input.email,
@@ -559,6 +626,7 @@ export class UserService {
             school,
             role: studentRole,
             universal_id: uuidv4(),
+            login_id: loginId,
           });
 
           const savedUser = await queryRunner.manager.save(User, user);

@@ -242,7 +242,8 @@ const UserManagementPage = () => {
       const q = searchQuery.toLowerCase();
       const fullName = `${user.first_name || ""} ${user.last_name || ""}`.toLowerCase();
       const email = (user.email || "").toLowerCase();
-      if (!fullName.includes(q) && !email.includes(q)) return false;
+      const loginId = (user.login_id || "").toLowerCase();
+      if (!fullName.includes(q) && !email.includes(q) && !loginId.includes(q)) return false;
     }
     return true;
   });
@@ -390,6 +391,7 @@ const UserManagementPage = () => {
           <Table sx={{ minWidth: 750 }}>
             <TableHead sx={{ backgroundColor: "#f8fafc" }}>
               <TableRow>
+                <TableCell sx={{ fontWeight: 600, color: "#475569", fontSize: "13px" }}>Login ID</TableCell>
                 <TableCell sx={{ fontWeight: 600, color: "#475569", fontSize: "13px" }}>Name</TableCell>
                 <TableCell sx={{ fontWeight: 600, color: "#475569", fontSize: "13px" }}>Email</TableCell>
                 <TableCell sx={{ fontWeight: 600, color: "#475569", fontSize: "13px" }}>Role</TableCell>
@@ -402,13 +404,13 @@ const UserManagementPage = () => {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={7} align="center" sx={{ py: 6 }}>
+                  <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
                     <CircularProgress size={30} />
                   </TableCell>
                 </TableRow>
               ) : filteredUsers.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} align="center" sx={{ py: 6, color: "#94a3b8" }}>
+                  <TableCell colSpan={8} align="center" sx={{ py: 6, color: "#94a3b8" }}>
                     No users found matching criteria
                   </TableCell>
                 </TableRow>
@@ -417,6 +419,11 @@ const UserManagementPage = () => {
                   const superAdmin = isSuperAdmin(user);
                   return (
                     <TableRow key={user.id} hover sx={{ "& td": { borderBottom: "1px solid #f1f5f9" } }}>
+                      {/* Login ID */}
+                      <TableCell sx={{ fontWeight: 600, color: "#0f172a", fontSize: "13px", fontFamily: "monospace" }}>
+                        {user.login_id || "—"}
+                      </TableCell>
+
                       {/* Name */}
                       <TableCell sx={{ fontWeight: 600, color: "#1e293b", fontSize: "13px" }}>
                         {user.first_name} {user.last_name}

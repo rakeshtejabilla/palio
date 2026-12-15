@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { User } from '../../database/entities/cloud/user.entity';
 import { Role } from '../../database/entities/cloud/role.entity';
 import { School } from '../../database/entities/cloud/school.entity';
@@ -8,14 +8,65 @@ import { CreateSuperAdminInput } from './dto/create-super-admin.input';
 import { CreateSchoolAdminInput } from './dto/create-school-admin.input';
 import * as bcrypt from 'bcrypt';
 import { v4 as uuidv4 } from 'uuid';
+import {
+  generateNextLoginId,
+  generateUniqueSchoolCode,
+} from '../../common/utils/login-id.util';
 
 @Injectable()
-export class UserService {
+export class UserService implements OnModuleInit {
+  private readonly logger = new Logger(UserService.name);
+
   constructor(
     @InjectRepository(User, 'cloud') private userRepo: Repository<User>,
     @InjectRepository(Role, 'cloud') private roleRepo: Repository<Role>,
     @InjectRepository(School, 'cloud') private schoolRepo: Repository<School>,
+    @InjectDataSource('cloud') private cloudDataSource: DataSource,
   ) {}
+
+  async onModuleInit() {
+    await this.backfillLoginIds();
+  }
+
+  async backfillLoginIds(): Promise<void> {
+    try {
+      const usersWithoutId = await this.userRepo
+        .createQueryBuilder('user')
+        .leftJoinAndSelect('user.school', 'school')
+        .leftJoinAndSelect('user.role', 'role')
+        .where('user.login_id IS NULL')
+        .andWhere('user.school_id IS NOT NULL')
+        .orderBy('user.created_at', 'ASC')
+        .getMany();
+
+      for (const u of usersWithoutId) {
+        if (!u.school || !u.role) continue;
+        let schoolCode = u.school.school_code;
+        if (!schoolCode) {
+          const allSchools = await this.schoolRepo.find();
+          const codes = allSchools
+            .map((s) => s.school_code)
+            .filter(Boolean) as string[];
+          schoolCode = generateUniqueSchoolCode(u.school.name, codes);
+          await this.schoolRepo.update(
+            { id: u.school.id },
+            { school_code: schoolCode },
+          );
+          u.school.school_code = schoolCode;
+        }
+        const loginId = await generateNextLoginId(
+          this.cloudDataSource,
+          u.school.id,
+          schoolCode,
+          u.role.name,
+        );
+        await this.userRepo.update({ id: u.id }, { login_id: loginId });
+        this.logger.log(`Backfilled cloud login_id=${loginId} for ${u.email}`);
+      }
+    } catch (err) {
+      this.logger.warn(`Could not backfill cloud login_ids: ${err.message}`);
+    }
+  }
 
   async findAll(authUser?: any, role?: string): Promise<User[]> {
     const query = this.userRepo
@@ -138,6 +189,22 @@ export class UserService {
       throw new Error('School not found');
     }
 
+    if (!school.school_code) {
+      const allSchools = await this.schoolRepo.find({ select: ['school_code'] });
+      const codes = allSchools
+        .map((s) => s.school_code)
+        .filter(Boolean) as string[];
+      school.school_code = generateUniqueSchoolCode(school.name, codes);
+      await this.schoolRepo.save(school);
+    }
+
+    const loginId = await generateNextLoginId(
+      this.cloudDataSource,
+      school.id,
+      school.school_code,
+      'admin',
+    );
+
     const hashedPassword = await bcrypt.hash(input.password, 10);
 
     const user = this.userRepo.create({
@@ -148,9 +215,31 @@ export class UserService {
       school,
       role,
       universal_id: uuidv4(),
+      login_id: loginId,
     });
 
     return this.userRepo.save(user);
+  }
+
+  async findByIdentifier(identifier: string): Promise<User | null> {
+    if (!identifier) return null;
+    const clean = identifier.trim();
+
+    const byLoginId = await this.userRepo
+      .createQueryBuilder('user')
+      .leftJoinAndSelect('user.role', 'role')
+      .leftJoinAndSelect('user.school', 'school')
+      .where('LOWER(user.login_id) = LOWER(:id)', { id: clean })
+      .getOne();
+
+    if (byLoginId) return byLoginId;
+
+    return this.userRepo
+      .createQueryBuilder('user')
+      .leftJoinAndSelect('user.role', 'role')
+      .leftJoinAndSelect('user.school', 'school')
+      .where('LOWER(user.email) = LOWER(:email)', { email: clean })
+      .getOne();
   }
 
   async updateStatus(id: string, isActive: boolean): Promise<User> {

@@ -71,6 +71,7 @@ export class UserPushStrategy extends BaseSyncStrategy {
         const batchUsers = localUsers.slice(offset, offset + batchSize);
         const payload = batchUsers.map((u) => ({
           universal_id: u.universal_id,
+          login_id: u.login_id,
           email: u.email,
           first_name: u.first_name,
           last_name: u.last_name,

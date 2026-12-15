@@ -19,7 +19,7 @@ export class AuthService {
   async validateUser(email: string, pass: string) {
     if (!email) return null;
     const cleanEmail = email.trim();
-    const user = await this.userService.findByEmail(cleanEmail);
+    const user = await this.userService.findByIdentifier(cleanEmail);
     if (!user) {
       console.warn(`[LocalAuth] User not found for email: "${email}"`);
       return null;
@@ -81,20 +81,24 @@ export class AuthService {
 
     const payload = {
       email: user.email,
+      login_id: user.login_id,
       sub: user.id,
       role: user.role.name,
       first_name: user.first_name,
       last_name: user.last_name,
       origin: 'local',
       school_id: user.school ? user.school.id : null,
+      school_name: user.school ? user.school.name : null,
     };
     return {
       access_token: this.jwtService.sign(payload),
       user_id: user.id,
       email: user.email,
+      login_id: user.login_id,
       role: user.role.name,
       origin: 'local',
       school_id: user.school ? user.school.id : null,
+      school_name: user.school ? user.school.name : null,
     };
   }
 }

@@ -58,6 +58,7 @@ export const cloudAllUsersQuery = () => {
     query {
       cloudUsers {
         id
+        login_id
         email
         first_name
         last_name
@@ -87,6 +88,7 @@ export const cloudUsersQueryByRole = (role) => {
        query {
         cloudUsers(role: "${role}") {
           id
+          login_id
           email
           first_name
           last_name

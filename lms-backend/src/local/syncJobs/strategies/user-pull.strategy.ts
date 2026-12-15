@@ -75,7 +75,9 @@ export class UserPullStrategy extends BaseSyncStrategy {
             const existingUser = await localUserRepo.findOne({
               where: [
                 { universal_id: cloudUser.universal_id },
-                { email: cloudUser.email },
+                ...(cloudUser.login_id
+                  ? [{ login_id: cloudUser.login_id }]
+                  : []),
               ],
               relations: ['school', 'role'],
             });
@@ -103,6 +105,7 @@ export class UserPullStrategy extends BaseSyncStrategy {
                   { id: existingUser.id },
                   {
                     email: cloudUser.email,
+                    login_id: cloudUser.login_id ?? existingUser.login_id,
                     first_name: cloudUser.first_name,
                     last_name: cloudUser.last_name,
                     password: cloudUser.password,
@@ -124,6 +127,7 @@ export class UserPullStrategy extends BaseSyncStrategy {
             } else {
               const localUser = localUserRepo.create({
                 universal_id: cloudUser.universal_id,
+                login_id: cloudUser.login_id,
                 email: cloudUser.email,
                 first_name: cloudUser.first_name,
                 last_name: cloudUser.last_name,

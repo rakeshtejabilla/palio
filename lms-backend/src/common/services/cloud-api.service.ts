@@ -57,6 +57,7 @@ export class CloudAPIService {
           school {
             id
             name
+            school_code
             sync_status
             created_at
             updated_at
@@ -81,6 +82,7 @@ export class CloudAPIService {
           users {
             cloud_id
             universal_id
+            login_id
             email
             first_name
             last_name

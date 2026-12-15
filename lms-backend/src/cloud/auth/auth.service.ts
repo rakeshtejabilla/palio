@@ -11,8 +11,10 @@ export class AuthService {
     private jwtService: JwtService,
   ) {}
 
-  async validateUser(email: string, pass: string) {
-    const user = await this.userService.findByEmail(email);
+  async validateUser(identifier: string, pass: string) {
+    const user =
+      (await this.userService.findByIdentifier(identifier)) ||
+      (await this.userService.findByEmail(identifier));
     if (!user) return null;
 
     if (user.deleted_at) {
@@ -36,20 +38,24 @@ export class AuthService {
 
     const payload = {
       email: user.email,
+      login_id: user.login_id,
       sub: user.id,
       role: user.role.name,
       first_name: user.first_name,
       last_name: user.last_name,
       origin: 'cloud',
       school_id: user.school ? user.school.id : null,
+      school_name: user.school ? user.school.name : null,
     };
     return {
       access_token: this.jwtService.sign(payload),
       user_id: user.id,
       email: user.email,
+      login_id: user.login_id,
       role: user.role.name,
       origin: 'cloud',
       school_id: user.school ? user.school.id : null,
+      school_name: user.school ? user.school.name : null,
     };
   }
 }

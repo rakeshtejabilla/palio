@@ -13,6 +13,7 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { CurriculumModule } from './curriculum/curriculum.module';
 import { CloudSyncModule } from './sync/cloud-sync.module';
 import { CloudBackupModule } from './backup/backup.module';
+import { CloudPortalModule } from './portal/cloud-portal.module';
 
 @Module({})
 export class CloudModule {
@@ -30,6 +31,9 @@ export class CloudModule {
       CurriculumModule.forRoot(hasCloudConnection),
       CloudSyncModule.forRoot(hasCloudConnection),
       CloudBackupModule.forRoot(hasCloudConnection),
+      CloudPortalModule.forRoot(
+        hasCloudConnection && process.env.IS_LOCAL_SERVER !== 'true',
+      ),
     ];
 
     return {

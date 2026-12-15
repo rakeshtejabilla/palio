@@ -198,6 +198,7 @@ export const roleLocalUsersQuery = (role) => {
           localUsers(role: "${role}") {
             id
             universal_id
+            login_id
             school {
               id
               name
