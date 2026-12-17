@@ -17,6 +17,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import FileUploadDialog from "./assignDialogs/FileUploadDialog";
 import theme from "../../theme";
+import { getSubjectImage } from "../../utils/getSubjectImage";
 import maths from "../../../src/assets/palio/maths-subject.png";
 import science from "../../../src/assets/palio/science-subject.png";
 import english from "../../../src/assets/palio/english-subject.png";
@@ -1168,6 +1169,15 @@ export default function PalioDashBoard() {
                               style={{ borderRadius: "8px" }}
                             />
                           </Box>
+                        ) : getSubjectImage(subject.name) ? (
+                          <Box>
+                            <img
+                              src={getSubjectImage(subject.name)}
+                              alt="img"
+                              className={styled.course_image}
+                              style={{ borderRadius: "8px" }}
+                            />
+                          </Box>
                         ) : (
                           <Box
                             sx={{
@@ -1520,6 +1530,15 @@ export default function PalioDashBoard() {
                             <Box>
                               <img
                                 src={chemistry}
+                                alt="img"
+                                className={styled.course_image}
+                                style={{ borderRadius: "10px" }}
+                              />
+                            </Box>
+                          ) : getSubjectImage(selectedSubName) ? (
+                            <Box>
+                              <img
+                                src={getSubjectImage(selectedSubName)}
                                 alt="img"
                                 className={styled.course_image}
                                 style={{ borderRadius: "10px" }}
@@ -2141,6 +2160,15 @@ export default function PalioDashBoard() {
                                   style={{ borderRadius: "10px" }}
                                 />
                               </Box>
+                            ) : getSubjectImage(selectedSubName) ? (
+                              <Box>
+                                <img
+                                  src={getSubjectImage(selectedSubName)}
+                                  alt="img"
+                                  className={styled.course_image}
+                                  style={{ borderRadius: "10px" }}
+                                />
+                              </Box>
                             ) : (
                               <Box
                                 sx={{
@@ -2730,6 +2758,15 @@ export default function PalioDashBoard() {
                               <Box>
                                 <img
                                   src={chemistry}
+                                  alt="img"
+                                  className={styled.course_image}
+                                  style={{ borderRadius: "10px" }}
+                                />
+                              </Box>
+                            ) : getSubjectImage(selectedSubName) ? (
+                              <Box>
+                                <img
+                                  src={getSubjectImage(selectedSubName)}
                                   alt="img"
                                   className={styled.course_image}
                                   style={{ borderRadius: "10px" }}

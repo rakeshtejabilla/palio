@@ -29,6 +29,7 @@ import englishImg from "../../assets/palio/english-subject.png";
 import chemistryImg from "../../assets/palio/chemistry.png";
 import socialImg from "../../assets/palio/social-subject.png";
 import hindiImg from "../../assets/palio/hindi-subject.png";
+import teluguImg from "../../assets/palio/telugu-subject.png";
 
 import {
   getCloudClassesAPI,
@@ -70,6 +71,7 @@ const PalioManagementPage = () => {
     if (n.includes("eng")) return englishImg;
     if (n.includes("soc") || n.includes("hist")) return socialImg;
     if (n.includes("hindi")) return hindiImg;
+    if (n.includes("telugu")) return teluguImg;
     return null;
   };
 
