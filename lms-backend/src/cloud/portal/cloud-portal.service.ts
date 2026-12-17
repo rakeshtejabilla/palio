@@ -6,7 +6,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull, Not } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import { CloudClass } from '../../database/entities/cloud/class.entity';
 import { CloudSubject } from '../../database/entities/cloud/subject.entity';
@@ -23,6 +23,7 @@ import { UserBatchEnrollment as CloudUserBatchEnrollment } from '../../database/
 import { UserClassEnrollment as CloudUserClassEnrollment } from '../../database/entities/cloud/user-class-enrollment.entity';
 import { UserQuestionStats as CloudUserQuestionStats } from '../../database/entities/cloud/user-question-stats.entity';
 import { UserDeepTopicSummary as CloudUserDeepTopicSummary } from '../../database/entities/cloud/user-deep-topic-summary.entity';
+import { deletedBatchName } from '../../common/utils/deleted-batch.util';
 import { generateUniqueSchoolCode } from '../../common/utils/login-id.util';
 import { E_Verdict } from '../../local/user-question-stats/enums/verdict.enum';
 import { SubmitAnswerInputData } from '../../local/user-question-stats/dto/submit-answer-input-data.input';
@@ -362,7 +363,19 @@ export class CloudPortalService {
     const batchRepo = this.cloudDataSource.getRepository(CloudBatch);
     const batch = await batchRepo.findOne({ where: { id, school_id: schoolId } });
     if (!batch) throw new NotFoundException(`Batch ${id} not found`);
-    if (name) batch.name = name.trim();
+    if (name !== undefined && name !== null) {
+      name = name.trim();
+      if (!name) throw new BadRequestException('Batch name is required.');
+      const duplicate = await batchRepo.findOne({
+        where: { name, school_id: schoolId, id: Not(id) },
+      });
+      if (duplicate) {
+        throw new BadRequestException(
+          `Batch with name '${name}' already exists in this school.`,
+        );
+      }
+      batch.name = name;
+    }
     batch.sync_status = 'pending';
     batch.updated_at = new Date();
     return batchRepo.save(batch);
@@ -371,8 +384,25 @@ export class CloudPortalService {
   async deleteBatch(id: string, schoolId: string): Promise<boolean> {
     await this.assertCloudMode(schoolId);
     const batchRepo = this.cloudDataSource.getRepository(CloudBatch);
-    const res = await batchRepo.delete({ id, school_id: schoolId });
-    return (res.affected ?? 0) > 0;
+    const batch = await batchRepo.findOne({ where: { id, school_id: schoolId } });
+    if (!batch) throw new NotFoundException('Batch not found');
+
+    // Students keep their account and results, they only leave the batch
+    const now = new Date();
+    await this.cloudDataSource.transaction(async (em) => {
+      await em.update(
+        CloudUserBatchEnrollment,
+        { batch_id: id, deleted_at: IsNull() },
+        { deleted_at: now, updated_at: now },
+      );
+      await em.update(CloudBatch, id, {
+        name: deletedBatchName(batch),
+        deleted_at: now,
+        updated_at: now,
+        sync_status: 'pending',
+      });
+    });
+    return true;
   }
 
   async getAllAcademicYears(batchIds: string[] | undefined, schoolId: string) {

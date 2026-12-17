@@ -88,7 +88,7 @@ export class SchoolService implements OnModuleInit {
            WHERE u.school_id = $1 AND u.deleted_at IS NULL AND r.name = 'student')::int AS students,
          (SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id
            WHERE u.school_id = $1 AND u.deleted_at IS NULL AND r.name = 'teacher')::int AS teachers,
-         (SELECT COUNT(*) FROM batches WHERE school_id = $1)::int AS batches,
+         (SELECT COUNT(*) FROM batches WHERE school_id = $1 AND deleted_at IS NULL)::int AS batches,
          (SELECT COUNT(*) FROM user_question_stats
            WHERE school_id = $1 AND deleted_at IS NULL)::int AS answers`,
       [id],

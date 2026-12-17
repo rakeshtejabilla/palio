@@ -873,33 +873,6 @@ export default function PalioUserMgmntTable({
                                 </Typography>
                               </Box>
                             </Button>
-                            <Divider></Divider>
-                            <Button
-                              disabled={viewOnly}
-                              onClick={() => handleOpenDeleteDialog(row, popupState)}
-                              sx={{ width: "160px" }}
-                            >
-                              <Box
-                                display="flex"
-                                justifyContent="flex-start"
-                                alignItems="center"
-                                width="140px"
-                              >
-                                <DeleteOutlineIcon
-                                  sx={{
-                                    color: "#d32f2f !important",
-                                    marginRight: "6px",
-                                    fontSize: "20px",
-                                  }}
-                                />
-                                <Typography
-                                  textTransform="none"
-                                  sx={{ color: "#d32f2f" }}
-                                >
-                                  Delete
-                                </Typography>
-                              </Box>
-                            </Button>
                             {/* <Button
                               onClick={() =>
                                 handleAssignCourse(row, popupState)

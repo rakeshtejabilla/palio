@@ -1,7 +1,9 @@
 import { Logger } from '@nestjs/common';
+import { IsNull } from 'typeorm';
 import { PulledRecord } from '../../../common/services/cloud-api.service';
 import { BaseSyncStrategy, PullResult, PushResult } from './base-sync-strategy';
 import { Batch as LocalBatch } from '../../../database/entities/local/batch.entity';
+import { LocalUserBatchEnrollment } from '../../../database/entities/local/user-batch-enrollment.entity';
 import { School as LocalSchool } from '../../../database/entities/local/school.entity';
 
 export class BatchPullStrategy extends BaseSyncStrategy {
@@ -44,6 +46,7 @@ export class BatchPullStrategy extends BaseSyncStrategy {
 
       const localBatchCount = await localBatchRepo.count({
         where: { school_id: this.context.schoolId },
+        withDeleted: true,
       });
 
       const apiRes = await this.context.cloudApiService.pullBatches(
@@ -65,6 +68,7 @@ export class BatchPullStrategy extends BaseSyncStrategy {
         try {
           const existing = await localBatchRepo.findOne({
             where: [{ universal_id: cb.universal_id }, { id: cb.id }],
+            withDeleted: true,
           });
 
           if (existing) {
@@ -77,10 +81,19 @@ export class BatchPullStrategy extends BaseSyncStrategy {
                   updated_at: cb.updated_at
                     ? new Date(cb.updated_at)
                     : new Date(),
+                  deleted_at: cb.deleted_at ? new Date(cb.deleted_at) : null,
                 },
               );
+              if (cb.deleted_at) {
+                await this.context.localDataSource
+                  .getRepository(LocalUserBatchEnrollment)
+                  .update(
+                    { batch_id: existing.id, deleted_at: IsNull() },
+                    { deleted_at: new Date(cb.deleted_at) },
+                  );
+              }
             }
-          } else {
+          } else if (!cb.deleted_at) {
             const newBatch = localBatchRepo.create({
               id: cb.id,
               universal_id: cb.universal_id,

@@ -2,6 +2,7 @@ import {
   Entity,
   PrimaryGeneratedColumn,
   Column,
+  DeleteDateColumn,
   ManyToOne,
   OneToMany,
   JoinColumn,
@@ -53,4 +54,9 @@ export class Batch {
   @Field()
   @Column({ type: 'timestamp', default: () => 'NOW()' })
   updated_at: Date;
+
+  // Deleted batches are kept, so the deletion can be synced to the other side
+  @Field({ nullable: true })
+  @DeleteDateColumn({ type: 'timestamp', nullable: true })
+  deleted_at?: Date;
 }

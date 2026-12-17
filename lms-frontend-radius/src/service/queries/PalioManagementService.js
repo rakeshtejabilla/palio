@@ -150,7 +150,7 @@ export const getStdAssignedClassQuery = () => {
 export const createBatchQuery = (batch_name) => {
   return `
          mutation {
-  createBatch(name:  "${batch_name}") {
+  createBatch(name: ${JSON.stringify(batch_name)}) {
     id
     name
     created_at
@@ -159,6 +159,18 @@ export const createBatchQuery = (batch_name) => {
 `;
 };
 
+
+export const updateBatchQuery = (id, name) => `
+  mutation {
+    updateBatch(id: ${JSON.stringify(id)}, name: ${JSON.stringify(name)}) { id name }
+  }
+`;
+
+export const deleteBatchQuery = (id) => `
+  mutation {
+    deleteBatch(id: ${JSON.stringify(id)})
+  }
+`;
 
 export const  getAllBatchestoAdminQuery = () =>{
     return`

@@ -5,7 +5,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, IsNull } from 'typeorm';
 import { In } from 'typeorm';
 
 // Cloud entities
@@ -121,6 +121,7 @@ export class CloudSyncService {
           : { school_id: schoolId }),
         sync_status: 'pending',
       },
+      withDeleted: true,
     });
     const ids = rows
       .filter((r) => new Date(r.updated_at).getTime() === seenAt.get(r[key]))
@@ -367,6 +368,7 @@ export class CloudSyncService {
     const batchRepo = this.cloudDataSource.getRepository(CloudBatch);
     const qb = batchRepo
       .createQueryBuilder('b')
+      .withDeleted() // the school must learn about deletions too
       .where('b.school_id = :schoolId', { schoolId });
 
     if (hasLocalBatches && lastPullAt) {
@@ -386,6 +388,7 @@ export class CloudSyncService {
         sync_status: b.sync_status,
         created_at: b.created_at,
         updated_at: b.updated_at,
+        deleted_at: b.deleted_at,
       })),
       total: batches.length,
     };
@@ -680,15 +683,32 @@ export class CloudSyncService {
 
     for (const rec of records) {
       try {
-        const existing = await batchRepo.findOne({ where: { universal_id: rec.universal_id } });
+        const existing = await batchRepo.findOne({
+          where: { universal_id: rec.universal_id },
+          withDeleted: true,
+        });
         if (existing) {
           if (rec.updated_at && new Date(rec.updated_at) > new Date(existing.updated_at)) {
             await batchRepo.update(
               { universal_id: rec.universal_id },
-              { name: rec.name, school_id: schoolId, sync_status: 'synced', updated_at: rec.updated_at },
+              {
+                name: rec.name,
+                school_id: schoolId,
+                sync_status: 'synced',
+                updated_at: rec.updated_at,
+                deleted_at: rec.deleted_at ?? null,
+              },
             );
+            if (rec.deleted_at) {
+              await this.cloudDataSource
+                .getRepository(CloudUserBatchEnrollment)
+                .update(
+                  { batch_id: existing.id, deleted_at: IsNull() },
+                  { deleted_at: rec.deleted_at, updated_at: rec.updated_at },
+                );
+            }
           }
-        } else {
+        } else if (!rec.deleted_at) {
           const cloudBatch = batchRepo.create({
             id: rec.id,
             universal_id: rec.universal_id,
@@ -734,8 +754,15 @@ export class CloudSyncService {
         const cloudUser = await userRepo.findOne({ where: { universal_id: rec.user_universal_id } });
         if (!cloudUser) throw new Error(`User ${rec.user_universal_id} not found in cloud`);
 
-        const cloudBatch = await batchRepo.findOne({ where: { universal_id: rec.batch_universal_id } });
+        const cloudBatch = await batchRepo.findOne({
+          where: { universal_id: rec.batch_universal_id },
+          withDeleted: true,
+        });
         if (!cloudBatch) throw new Error(`Batch ${rec.batch_universal_id} not found in cloud`);
+        if (cloudBatch.deleted_at) {
+          processed++; // nothing to store: the batch was deleted on the cloud
+          continue;
+        }
 
         const existing = await enrollRepo.findOne({ where: { id: rec.id } });
         const data = {

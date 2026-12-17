@@ -99,7 +99,11 @@ export class CloudRequestPoller
           deleted_at: IsNull(),
         },
       }),
-      ...[Batch, UserClassEnrollment, UserQuestionStats].map((entity) =>
+      // Deleted batches are sent too
+      this.localDataSource
+        .getRepository(Batch)
+        .count({ where, withDeleted: true }),
+      ...[UserClassEnrollment, UserQuestionStats].map((entity) =>
         this.localDataSource.getRepository<any>(entity).count({ where }),
       ),
       this.localDataSource

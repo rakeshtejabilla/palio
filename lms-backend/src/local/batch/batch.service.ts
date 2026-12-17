@@ -1,12 +1,14 @@
 import {
   Injectable,
+  BadRequestException,
   ForbiddenException,
   NotFoundException,
   ConflictException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
+import { deletedBatchName } from '../../common/utils/deleted-batch.util';
 import { Batch } from '../../database/entities/local/batch.entity';
 import { School } from '../../database/entities/local/school.entity';
 import { LocalUserClassEnrollment } from '../../database/entities/local/user-class-enrollment.entity';
@@ -119,6 +121,11 @@ export class BatchService {
       throw new ForbiddenException('Only admins can update batches.');
     }
 
+    if (data.name !== undefined && data.name !== null) {
+      data.name = data.name.trim();
+      if (!data.name) throw new BadRequestException('Batch name is required.');
+    }
+
     // Check if we're updating the name and if it conflicts with existing batches
     if (data.name && data.name !== batch.name) {
       const existingBatch = await this.batchRepository.findOne({
@@ -151,7 +158,21 @@ export class BatchService {
     if (user.role !== 'admin') {
       throw new ForbiddenException('Only admins can delete batches.');
     }
-    await this.batchRepository.softDelete(id);
+    // Students keep their account and results, they only leave the batch
+    const now = new Date();
+    await this.batchRepository.manager.transaction(async (em) => {
+      await em.update(
+        LocalUserBatchEnrollment,
+        { batch_id: id, deleted_at: IsNull() },
+        { deleted_at: now, updated_at: now },
+      );
+      await em.update(Batch, id, {
+        name: deletedBatchName(batch),
+        deleted_at: now,
+        updated_at: now,
+        sync_status: 'pending',
+      });
+    });
     return true;
   }
 

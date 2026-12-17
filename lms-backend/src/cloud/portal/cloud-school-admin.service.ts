@@ -810,7 +810,7 @@ export class CloudSchoolAdminService {
     return this.cloudDataSource.query(
       `SELECT b.id AS "batchId", b.name AS "batchName", be.academic_year AS "academicYear"
        FROM user_batch_enrollment be
-       JOIN batches b ON b.id = be.batch_id
+       JOIN batches b ON b.id = be.batch_id AND b.deleted_at IS NULL
        LEFT JOIN (
          SELECT DISTINCT user_id FROM user_class_enrollment
          WHERE ${COLUMN[level]} = $2 AND is_current AND deleted_at IS NULL

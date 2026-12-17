@@ -188,6 +188,9 @@ export class PushBatchRecord {
 
   @Field({ nullable: true })
   created_at?: Date;
+
+  @Field({ nullable: true })
+  deleted_at?: Date;
 }
 
 // ─── User Batch Enrollment push ────────────────────────────────────────────────
@@ -541,6 +544,9 @@ export class CloudBatchPayload {
 
   @Field({ nullable: true })
   updated_at?: Date;
+
+  @Field({ nullable: true })
+  deleted_at?: Date;
 }
 
 @ObjectType()

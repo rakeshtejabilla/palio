@@ -20,12 +20,16 @@ import {
   Add as AddIcon,
   MoreVert as MoreVertIcon,
   PersonAdd as PersonAddIcon,
+  Edit as EditIcon,
+  DeleteOutline as DeleteIcon,
 } from "@mui/icons-material";
 import {
   createBatch,
   getAllBatchesApi,
 } from "../../service/services/palioManagementApi";
 import EnrollmentDialog from "./EnrollmentDialog";
+import EditBatchDialog from "./EditBatchDialog";
+import DeleteBatchDialog from "./DeleteBatchDialog";
 import ViewOnlyInfo from "../../component/cloudComponents/ViewOnlyInfo";
 import { useSchoolStatus } from "../../hooks/useSchoolStatus";
 
@@ -45,6 +49,8 @@ const BatchesViewPage = () => {
   // State for batch menu
   const [anchorEl, setAnchorEl] = useState(null);
   const [selectedBatch, setSelectedBatch] = useState(null);
+  const [batchToEdit, setBatchToEdit] = useState(null);
+  const [batchToDelete, setBatchToDelete] = useState(null);
   
   // State for enrollment dialog
   const [enrollmentDialog, setEnrollmentDialog] = useState({
@@ -113,9 +119,8 @@ const BatchesViewPage = () => {
         );
       }
 
-      await createBatch(
-        newBatch.name,
-      );
+      const created = await createBatch(newBatch.name);
+      if (created?.errors?.length) throw new Error(created.errors[0].message);
 
       const batchesResponse = await getAllBatchesApi();
       const apiBatches = batchesResponse?.data?.getBatches || [];
@@ -150,6 +155,13 @@ const BatchesViewPage = () => {
   const handleMenuClose = () => {
     setAnchorEl(null);
     setSelectedBatch(null);
+  };
+
+  const handleBatchChanged = (message) => {
+    setBatchToEdit(null);
+    setBatchToDelete(null);
+    showSnackbar(message, "success");
+    fetchBatches();
   };
 
   // Enrollment dialog handlers
@@ -379,7 +391,39 @@ const BatchesViewPage = () => {
           <PersonAddIcon sx={{ mr: 1 }} />
           Enroll Students to Batch
         </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setBatchToEdit(selectedBatch);
+            handleMenuClose();
+          }}
+          disabled={viewOnly}
+        >
+          <EditIcon sx={{ mr: 1 }} />
+          Edit Batch
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setBatchToDelete(selectedBatch);
+            handleMenuClose();
+          }}
+          disabled={viewOnly}
+          sx={{ color: "error.main" }}
+        >
+          <DeleteIcon sx={{ mr: 1 }} />
+          Delete Batch
+        </MenuItem>
       </Menu>
+
+      <EditBatchDialog
+        batch={batchToEdit}
+        onClose={() => setBatchToEdit(null)}
+        onSaved={handleBatchChanged}
+      />
+      <DeleteBatchDialog
+        batch={batchToDelete}
+        onClose={() => setBatchToDelete(null)}
+        onDeleted={handleBatchChanged}
+      />
 
       {/* Enrollment Dialog */}
       <EnrollmentDialog

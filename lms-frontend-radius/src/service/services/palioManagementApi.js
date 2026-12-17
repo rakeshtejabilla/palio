@@ -14,6 +14,8 @@ import {
   getStdAssignedClassQuery,
   getTeacherAssignedSubjectsQuery,
   createBatchQuery,
+  updateBatchQuery,
+  deleteBatchQuery,
   getAllBatchestoAdminQuery,
   getBatchAcademicYearsQuery,
   getBatchUsersQuery,
@@ -194,6 +196,20 @@ export const createBatch = async (batch_name) => {
   } catch (error) {
     throw error;
   }
+};
+
+export const updateBatchApi = async (id, name) => {
+  const { data } = await axiosInstance.post("/", {
+    query: updateBatchQuery(id, name),
+  });
+  return data;
+};
+
+export const deleteBatchApi = async (id) => {
+  const { data } = await axiosInstance.post("/", {
+    query: deleteBatchQuery(id),
+  });
+  return data;
 };
 
 export const getAllBatchesApi = async () => {

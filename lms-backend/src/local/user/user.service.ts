@@ -101,14 +101,36 @@ export class UserService implements OnModuleInit {
     }
   }
 
-  // Common function to handle class assignments with rollback on failure
+  // Common function to handle class assignments. If it fails, a user that was
+  // only just created is removed again; an existing user is never deleted.
   private async assignClassesWithRollback(
     user: User,
     classIds: number[],
     authUser: AuthenticatedUser,
+    isNewUser = true,
   ): Promise<any> {
     if (!classIds || classIds.length === 0) {
       return null;
+    }
+
+    if (!isNewUser) {
+      const result = await this.classesService.assignClassesToUser(
+        user.id.toString(),
+        classIds,
+        authUser,
+      );
+      // A student joining another batch usually is in the class already
+      const failures = result.failures.filter(
+        (f) => !f.error?.toLowerCase().includes('already enrolled'),
+      );
+      if (failures.length > 0) {
+        throw new BadRequestException(
+          `Added to the batch, but the class could not be assigned: ${failures
+            .map((f) => `Class ${f.class_id}: ${f.error}`)
+            .join(', ')}`,
+        );
+      }
+      return result;
     }
 
     try {
@@ -678,6 +700,7 @@ export class UserService implements OnModuleInit {
       for (let i = 0; i < processedUsers.length; i++) {
         const user = processedUsers[i];
         const originalInput = inputs[i];
+        const isNewUser = !existingUsers.some((u) => u.id === user.id);
 
         try {
           // Class assignment is optional for students
@@ -686,6 +709,7 @@ export class UserService implements OnModuleInit {
               user,
               [originalInput.class_id],
               authUser,
+              isNewUser,
             );
           }
 
@@ -731,6 +755,7 @@ export class UserService implements OnModuleInit {
                     user,
                     batchClassIds,
                     authUser,
+                    isNewUser,
                   );
                 }
               }
