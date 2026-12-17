@@ -28,6 +28,18 @@ export interface PushQuestionStatsApiResult extends SyncPushApiResult {
   llmJobsQueued?: number;
 }
 
+export type PulledEntity =
+  | 'USERS'
+  | 'BATCHES'
+  | 'USER_BATCH_ENROLLMENTS'
+  | 'USER_CLASS_ENROLLMENTS'
+  | 'USER_QUESTION_STATS';
+
+export interface PulledRecord {
+  id: string; // universal_id for USERS
+  updated_at: string | Date;
+}
+
 /**
  * CloudAPIService - Makes HTTP GraphQL calls to cloud server
  * Uses authenticated local user's JWT token for authorization
@@ -59,6 +71,48 @@ export class CloudAPIService {
         completeSyncRequest(id: $id, success: $success, errorMessage: $errorMessage)
       }`,
       { id, success, errorMessage },
+    );
+  }
+
+  /** Mode of this school, and whether the cloud has data to pull */
+  async getSchoolState(): Promise<{
+    cloud_only: boolean;
+    has_changes: boolean;
+  }> {
+    const res = await this.makeGraphQLRequest(
+      `query { syncGetSchoolState { cloud_only has_changes } }`,
+    );
+    return res.data.syncGetSchoolState;
+  }
+
+  /** Analyses all answers on the cloud that still need it; returns how many */
+  async startAnalysis(): Promise<number> {
+    const res = await this.makeGraphQLRequest(
+      `mutation { syncStartAnalysis }`,
+    );
+    return res.data.syncStartAnalysis;
+  }
+
+  /** Tells the cloud when this school last pushed (shown to the super admin) */
+  async reportPushFinished(errorMessage?: string): Promise<void> {
+    await this.makeGraphQLRequest(
+      `mutation ($errorMessage: String) {
+        syncReportPushFinished(errorMessage: $errorMessage)
+      }`,
+      { errorMessage },
+    );
+  }
+
+  /** Confirms that pulled records are stored, so the cloud stops sending them */
+  async acknowledgePull(
+    entity: PulledEntity,
+    records: PulledRecord[],
+  ): Promise<void> {
+    await this.makeGraphQLRequest(
+      `mutation ($entity: String!, $records: [PulledRecordInput!]!) {
+        syncAcknowledgePull(entity: $entity, records: $records)
+      }`,
+      { entity, records },
     );
   }
 
@@ -110,6 +164,7 @@ export class CloudAPIService {
             email
             first_name
             last_name
+            phone_number
             password
             is_active
             is_verified
@@ -450,7 +505,7 @@ export class CloudAPIService {
   ): Promise<PushQuestionStatsApiResult> {
     const query = `
       mutation SyncPushUserQuestionStats($records: [PushUserQuestionStatRecord!]!) {
-        syncPushUserQuestionStats(records: $records) {
+        syncPushUserQuestionStats(records: $records, analyse: false) {
           success
           processedCount
           failedCount

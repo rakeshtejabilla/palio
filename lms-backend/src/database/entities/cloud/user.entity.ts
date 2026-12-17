@@ -62,6 +62,10 @@ export class User {
   @Column()
   last_name: string;
 
+  @Field({ nullable: true })
+  @Column({ type: 'varchar', nullable: true })
+  phone_number?: string;
+
   @Column()
   password: string;
 

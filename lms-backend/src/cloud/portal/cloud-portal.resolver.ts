@@ -8,6 +8,9 @@ import { NetworkAccess, NetworkMode } from '../../common/guards/network.guard';
 import { CloudPortalService } from './cloud-portal.service';
 import { AuthService as CloudAuthService } from '../auth/auth.service';
 import { LoginResponse } from '../../common/dto/login-response.dto';
+import { UpdateMyAccountInput } from '../../common/dto/update-my-account.input';
+import { MyAccount } from '../../common/dto/my-account.dto';
+import { RequestWithUser } from '../../common/types';
 import { CloudClass } from '../../database/entities/cloud/class.entity';
 import { CloudSubject } from '../../database/entities/cloud/subject.entity';
 import { CloudTopic } from '../../database/entities/cloud/topic.entity';
@@ -19,22 +22,8 @@ import { UserDeepTopicSummary as CloudUserDeepTopicSummary } from '../../databas
 import { E_Verdict } from '../../local/user-question-stats/enums/verdict.enum';
 import { SubmitAnswerInputData } from '../../local/user-question-stats/dto/submit-answer-input-data.input';
 import { SubmitAnswersResponse } from '../../local/user-question-stats/dto/submit-answers-response.dto';
-import { CreateStudentInput } from '../../local/user/dto/create-student.input';
-import { CreateTeacherInput } from '../../local/user/dto/create-teacher.input';
 import { LocalUsersResponse } from '../../local/user/dto/local-users-response.dto';
-import { CreateStudentsResult } from '../../local/user/dto/create-students-result.dto';
-import { User as CloudUser } from '../../database/entities/cloud/user.entity';
 import { LocalAcademicYearDto } from '../../local/batch/types/academic-year.dto';
-import { ObjectType, Field } from '@nestjs/graphql';
-
-@ObjectType()
-class CloudTeacherResult {
-  @Field(() => CloudUser)
-  user: CloudUser;
-
-  @Field()
-  message: string;
-}
 
 /**
  * CloudPortalResolver - Loaded ONLY when IS_LOCAL_SERVER=false (Cloud-only multi-tenant mode).
@@ -56,6 +45,26 @@ export class CloudPortalResolver {
     @Args('password') password: string,
   ): Promise<LoginResponse> {
     return this.cloudAuthService.login(email, password);
+  }
+
+  @Query(() => MyAccount)
+  @NetworkAccess(NetworkMode.ONLINE)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'teacher', 'student')
+  async getMyAccount(@Context('req') req: RequestWithUser): Promise<MyAccount> {
+    return this.cloudAuthService.getMyAccount(req.user.id);
+  }
+
+  @Mutation(() => LoginResponse)
+  @NetworkAccess(NetworkMode.ONLINE)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'teacher', 'student')
+  async updateMyAccount(
+    @Args('input') input: UpdateMyAccountInput,
+    @Context('req') req: RequestWithUser,
+  ): Promise<LoginResponse> {
+    await this.portalService.assertCloudMode(req.user.school_id);
+    return this.cloudAuthService.updateMyAccount(req.user.id, input);
   }
 
   @Query(() => [CloudClass], { name: 'getAllClasses' })
@@ -80,8 +89,9 @@ export class CloudPortalResolver {
   @Roles('admin', 'teacher', 'student')
   async getAllTopicsBySubjectId(
     @Args('subject_id', { type: () => Int }) subjectId: number,
+    @Context('req') req: any,
   ): Promise<CloudTopic[]> {
-    return this.portalService.getAllTopicsBySubjectId(subjectId);
+    return this.portalService.getAllTopicsBySubjectId(subjectId, req.user);
   }
 
   @Query(() => [CloudSubTopic], { name: 'getAllSubTopicsByTopicID' })
@@ -90,8 +100,9 @@ export class CloudPortalResolver {
   @Roles('admin', 'teacher', 'student')
   async getAllSubTopicsByTopicID(
     @Args('topic_id', { type: () => Int }) topicId: number,
+    @Context('req') req: any,
   ): Promise<CloudSubTopic[]> {
-    return this.portalService.getAllSubTopicsByTopicId(topicId);
+    return this.portalService.getAllSubTopicsByTopicId(topicId, req.user);
   }
 
   @Query(() => [CloudDeepTopic], { name: 'getAllDeepTopicsBySubTopicId' })
@@ -100,8 +111,9 @@ export class CloudPortalResolver {
   @Roles('admin', 'teacher', 'student')
   async getAllDeepTopicsBySubTopicId(
     @Args('sub_topic_id', { type: () => Int }) subTopicId: number,
+    @Context('req') req: any,
   ): Promise<CloudDeepTopic[]> {
-    return this.portalService.getAllDeepTopicsBySubTopicId(subTopicId);
+    return this.portalService.getAllDeepTopicsBySubTopicId(subTopicId, req.user);
   }
 
   @Query(() => [CloudPracticeQuestion], { name: 'getPracticeQuestion' })
@@ -110,8 +122,9 @@ export class CloudPortalResolver {
   @Roles('admin', 'teacher', 'student')
   async getPracticeQuestion(
     @Args('deep_topic_id', { type: () => Int }) deepTopicId: number,
+    @Context('req') req: any,
   ): Promise<CloudPracticeQuestion[]> {
-    return this.portalService.getPracticeQuestions(deepTopicId);
+    return this.portalService.getPracticeQuestions(deepTopicId, req.user);
   }
 
   @Mutation(() => SubmitAnswersResponse, { name: 'submitAnswers' })
@@ -149,9 +162,12 @@ export class CloudPortalResolver {
   @Query(() => [CloudBatch], { name: 'getAllBatches' })
   @NetworkAccess(NetworkMode.ONLINE)
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin', 'teacher')
+  @Roles('superadmin', 'admin', 'teacher')
   async getAllBatches(@Context('req') req: any): Promise<CloudBatch[]> {
-    return this.portalService.getAllBatches(req.user.school_id);
+    // Replaces the super admin query of the same name in BatchResolver
+    return req.user.role === 'superadmin'
+      ? this.portalService.getBatchesOfAllSchools()
+      : this.portalService.getAllBatches(req.user.school_id);
   }
 
   @Mutation(() => CloudBatch, { name: 'createBatch' })
@@ -220,28 +236,5 @@ export class CloudPortalResolver {
     @Context('req') req: any,
   ): Promise<LocalUsersResponse[]> {
     return this.portalService.getUsersByRole(req.user.school_id, role);
-  }
-
-  @Mutation(() => CloudTeacherResult, { name: 'createTeacher' })
-  @NetworkAccess(NetworkMode.ONLINE)
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
-  async createTeacher(
-    @Args('input') input: CreateTeacherInput,
-    @Context('req') req: any,
-  ): Promise<CloudTeacherResult> {
-    return this.portalService.createTeacher(input, req.user);
-  }
-
-  @Mutation(() => CreateStudentsResult, { name: 'createStudents' })
-  @NetworkAccess(NetworkMode.ONLINE)
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin', 'teacher')
-  async createStudents(
-    @Args('inputs', { type: () => [CreateStudentInput] })
-    inputs: CreateStudentInput[],
-    @Context('req') req: any,
-  ): Promise<CreateStudentsResult> {
-    return this.portalService.createStudents(inputs, req.user);
   }
 }

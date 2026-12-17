@@ -246,6 +246,8 @@ export class UserService implements OnModuleInit {
     const user = await this.userRepo.findOneBy({ id });
     if (!user) throw new Error('User not found');
     user.is_active = isActive;
+    user.sync_status = 'pending'; // send to the school's local server
+    user.updated_at = new Date();
     return this.userRepo.save(user);
   }
 
@@ -287,6 +289,9 @@ export class UserService implements OnModuleInit {
         user.school = null;
       }
     }
+
+    user.sync_status = 'pending'; // send to the school's local server
+    user.updated_at = new Date();
 
     return this.userRepo.save(user);
   }

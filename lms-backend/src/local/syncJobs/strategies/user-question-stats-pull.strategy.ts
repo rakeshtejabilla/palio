@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { PulledRecord } from '../../../common/services/cloud-api.service';
 import { BaseSyncStrategy, PullResult } from './base-sync-strategy';
 import { LocalUserQuestionStats } from '../../../database/entities/local/user-question-stats.entity';
 import { User as LocalUser } from '../../../database/entities/local/user.entity';
@@ -53,6 +54,7 @@ export class UserQuestionStatsPullStrategy extends BaseSyncStrategy {
         return result;
       }
 
+      const stored: PulledRecord[] = [];
       for (const cs of cloudStats) {
         try {
           const localUser = await localUserRepo.findOne({
@@ -111,6 +113,7 @@ export class UserQuestionStatsPullStrategy extends BaseSyncStrategy {
           }
 
           result.processedRecords++;
+          stored.push({ id: cs.id, updated_at: cs.updated_at });
         } catch (err) {
           result.failedRecords++;
           result.errors.push(
@@ -119,6 +122,7 @@ export class UserQuestionStatsPullStrategy extends BaseSyncStrategy {
         }
       }
 
+      await this.acknowledgePull('USER_QUESTION_STATS', stored);
       await this.updateJobProgress(result.processedRecords, cloudStats.length);
       await this.updateSyncMetadata();
 

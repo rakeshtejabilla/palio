@@ -3,6 +3,7 @@ import {
   Context,
   Field,
   ID,
+  Int,
   Mutation,
   ObjectType,
   Query,
@@ -23,6 +24,10 @@ import { StartPullSyncInput } from '../../local/syncJobs/dto/start-pull-sync.inp
 import { SyncDirection } from '../../local/syncJobs/enums/sync-direction.enum';
 import { SyncEntity } from '../../local/syncJobs/enums/sync-entity.enum';
 import { SyncRequestService } from './sync-request.service';
+import { CloudAnalysisService } from './cloud-analysis.service';
+import { CloudPortalService } from './cloud-portal.service';
+import { CloudSyncService } from '../sync/cloud-sync.service';
+import { SchoolService } from '../school/school.service';
 
 @ObjectType()
 class ClaimedSyncRequest {
@@ -36,6 +41,48 @@ class ClaimedSyncRequest {
   entities: SyncEntity[];
 }
 
+@ObjectType()
+class AnalysisStatus {
+  @Field(() => Int)
+  waiting: number;
+
+  @Field()
+  running: boolean;
+
+  @Field()
+  cloud_only: boolean;
+}
+
+@ObjectType()
+class SchoolState {
+  @Field()
+  cloud_only: boolean;
+
+  @Field()
+  has_changes: boolean;
+}
+
+@ObjectType()
+class SchoolSyncSummary {
+  @Field(() => Int)
+  students: number;
+
+  @Field(() => Int)
+  teachers: number;
+
+  @Field(() => Int)
+  batches: number;
+
+  @Field(() => Int)
+  answers: number;
+
+  @Field({ nullable: true })
+  last_push_at?: Date;
+
+  @Field({ nullable: true })
+  last_push_error?: string;
+}
+
 /**
  * Cloud counterpart of the local SyncResolver (loaded only when
  * IS_LOCAL_SERVER=false): same operations, so the Pull/Push buttons work on
@@ -44,7 +91,13 @@ class ClaimedSyncRequest {
 @Resolver()
 @CloudResolver()
 export class SyncRequestResolver {
-  constructor(private readonly requests: SyncRequestService) {}
+  constructor(
+    private readonly requests: SyncRequestService,
+    private readonly analysis: CloudAnalysisService,
+    private readonly portal: CloudPortalService,
+    private readonly schools: SchoolService,
+    private readonly sync: CloudSyncService,
+  ) {}
 
   @Mutation(() => SyncJob)
   @NetworkAccess(NetworkMode.ONLINE)
@@ -55,6 +108,17 @@ export class SyncRequestResolver {
     @Context('req') req: any,
   ): Promise<SyncJob> {
     this.requireSchool(req.user);
+    if (await this.portal.isCloudOnly(req.user.school_id)) {
+      const { waiting, running } = await this.analysis.getStatus(
+        req.user.school_id,
+      );
+      const note = running
+        ? 'Analysis is still running. Please click Pull again in a few minutes.'
+        : waiting
+          ? `The latest analytics are loaded. ${waiting} newer answer(s) are not analysed yet: click Push first.`
+          : 'The latest analytics are loaded.';
+      return this.requests.createCompleted(SyncDirection.PULL, req.user, note);
+    }
     return this.requests.create(SyncDirection.PULL, input.entities, req.user);
   }
 
@@ -67,7 +131,19 @@ export class SyncRequestResolver {
     @Context('req') req: any,
   ): Promise<SyncJob> {
     this.requireSchool(req.user);
-    return this.requests.create(SyncDirection.PUSH, input.entities, req.user);
+    const sent = await this.analysis.analyseWaiting(req.user.school_id);
+    const note = sent
+      ? `${sent} answer(s) sent for analysis. Click Pull in a few minutes to see the result.`
+      : 'All answers on the cloud are already analysed or being analysed.';
+    if (await this.portal.isCloudOnly(req.user.school_id)) {
+      return this.requests.createCompleted(SyncDirection.PUSH, req.user, note);
+    }
+    return this.requests.create(
+      SyncDirection.PUSH,
+      input.entities,
+      req.user,
+      note,
+    );
   }
 
   @Query(() => SyncJob)
@@ -82,7 +158,71 @@ export class SyncRequestResolver {
     return this.requests.get(id, req.user.school_id);
   }
 
+  @Query(() => AnalysisStatus)
+  @NetworkAccess(NetworkMode.ONLINE)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'teacher')
+  async getAnalysisStatus(@Context('req') req: any): Promise<AnalysisStatus> {
+    this.requireSchool(req.user);
+    return {
+      ...(await this.analysis.getStatus(req.user.school_id)),
+      cloud_only: await this.portal.isCloudOnly(req.user.school_id),
+    };
+  }
+
+  @Query(() => Boolean, {
+    description: 'In Local mode the cloud site is view only for the school',
+  })
+  @NetworkAccess(NetworkMode.ONLINE)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'teacher', 'student')
+  async isSchoolInCloudMode(@Context('req') req: any): Promise<boolean> {
+    this.requireSchool(req.user);
+    return this.portal.isCloudOnly(req.user.school_id);
+  }
+
+  @Query(() => SchoolSyncSummary)
+  @NetworkAccess(NetworkMode.ONLINE)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('superadmin')
+  async getSchoolSyncSummary(
+    @Args('id') id: string,
+  ): Promise<SchoolSyncSummary> {
+    const [counts, push] = await Promise.all([
+      this.schools.getRecordCounts(id),
+      this.requests.getLastPush(id),
+    ]);
+    return {
+      ...counts,
+      last_push_at: push ? new Date(push.at) : undefined,
+      last_push_error: push?.error ?? undefined,
+    };
+  }
+
   // ─── Called by the school's local server ───────────────────────────────────
+
+  @Query(() => SchoolState)
+  @NetworkAccess(NetworkMode.ONLINE)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin')
+  async syncGetSchoolState(@Context('req') req: any): Promise<SchoolState> {
+    this.requireLocalServer(req.user);
+    const schoolId = req.user.school_id;
+    return {
+      cloud_only: await this.portal.isCloudOnly(schoolId),
+      has_changes: await this.sync.hasChangesForLocal(schoolId),
+    };
+  }
+
+  @Mutation(() => Int)
+  @NetworkAccess(NetworkMode.ONLINE)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'teacher')
+  async syncStartAnalysis(@Context('req') req: any): Promise<number> {
+    this.requireLocalServer(req.user);
+    await this.sync.assertAcceptsLocalData(req.user.school_id);
+    return this.analysis.analyseWaiting(req.user.school_id);
+  }
 
   @Mutation(() => [ClaimedSyncRequest])
   @NetworkAccess(NetworkMode.ONLINE)
@@ -112,6 +252,19 @@ export class SyncRequestResolver {
       success,
       errorMessage,
     );
+  }
+
+  @Mutation(() => Boolean)
+  @NetworkAccess(NetworkMode.ONLINE)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'teacher')
+  async syncReportPushFinished(
+    @Args('errorMessage', { nullable: true }) errorMessage: string,
+    @Context('req') req: any,
+  ): Promise<boolean> {
+    this.requireLocalServer(req.user);
+    await this.requests.recordPush(req.user.school_id, errorMessage);
+    return true;
   }
 
   private requireSchool(user: any) {

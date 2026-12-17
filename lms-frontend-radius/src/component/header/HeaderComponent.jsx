@@ -43,6 +43,10 @@ import {
 } from "../../service/services/localSyncJobsApi";
 import { useNetworkStatus } from "../../context/NetworkStatusContext";
 import { getCurrentUser } from "../../utils/getCurrentUser";
+import { useSchoolStatus } from "../../hooks/useSchoolStatus";
+import { useAutoSyncStatus } from "../../hooks/useAutoSyncStatus";
+import AutoSyncInfo from "./AutoSyncInfo";
+import { Badge } from "@mui/material";
 
 const settings = [
   {
@@ -53,7 +57,7 @@ const settings = [
   {
     label: "User Details",
     icon: <SettingsIcon sx={{ marginRight: "5px" }} />,
-    path: "/User",
+    path: "/admin/user-details",
   },
 ];
 
@@ -64,6 +68,26 @@ function HeaderComponent({ selectedTab, hideTabs }) {
   const { isOnline } = useNetworkStatus();
   // On the cloud site Pull/Push are requests that the school's local server runs
   const isCloudSession = currentUser?.origin === "cloud";
+  const schoolStatus = useSchoolStatus(120);
+  const autoSync = useAutoSyncStatus();
+  const pushTooltip = () => {
+    if (schoolStatus.waiting) {
+      return `Push Data to Cloud (${schoolStatus.waiting} answers waiting for analysis)`;
+    }
+    if (!autoSync || autoSync.cloud_mode) return "Push Data to Cloud";
+    if (autoSync.unsent) {
+      return `Push Data to Cloud (${autoSync.unsent} changes not sent yet, sent automatically when online)`;
+    }
+    return autoSync.last_sync_at
+      ? `Push Data to Cloud (backed up ${new Date(autoSync.last_sync_at).toLocaleTimeString()})`
+      : "Push Data to Cloud";
+  };
+  const syncStartedText = (action, localText) => {
+    if (!isCloudSession) return localText;
+    return schoolStatus.cloudOnly
+      ? `${action} started...`
+      : `${action} requested. Waiting for the school's local server...`;
+  };
   const [anchorElNav, setAnchorElNav] = useState(null);
   const [anchorElUser, setAnchorElUser] = useState(null);
   // const [cartCount, setCartCount] = useState(0);
@@ -281,17 +305,20 @@ function HeaderComponent({ selectedTab, hideTabs }) {
       const jobId = res?.data?.pullDataFromCloud?.id;
       setToast({
         open: true,
-        message: isCloudSession
-          ? "Pull requested. Waiting for the school's local server..."
-          : "Syncing latest curriculum and data from cloud... Please wait.",
+        message: syncStartedText(
+          "Pull",
+          "Syncing latest curriculum and data from cloud... Please wait."
+        ),
         severity: "info",
       });
 
       // Local servers sync right away; a cloud request waits for the school server
       const job = await waitForSyncJobApi(jobId, isCloudSession ? 60 : 25);
       setToast({ open: true, ...describeSyncJob(job, "Pull", isCloudSession) });
-      if (!isCloudSession && job?.status === "COMPLETED" && !job.error_message) {
-        setTimeout(() => window.location.reload(), 1200);
+      if (job?.status === "COMPLETED" && !job.error_message) {
+        // Leave time to read a message that says more than "Completed"
+        const isShort = !isCloudSession && job.current_step === "Completed";
+        setTimeout(() => window.location.reload(), isShort ? 1200 : 5000);
       }
     } catch (error) {
       console.error("Error during cloud pull:", error);
@@ -323,15 +350,14 @@ function HeaderComponent({ selectedTab, hideTabs }) {
       const jobId = res?.data?.pushDataToCloud?.id;
       setToast({
         open: true,
-        message: isCloudSession
-          ? "Push requested. Waiting for the school's local server..."
-          : "Pushing data to cloud... Please wait.",
+        message: syncStartedText("Push", "Pushing data to cloud... Please wait."),
         severity: "info",
       });
 
       // Local servers sync right away; a cloud request waits for the school server
       const job = await waitForSyncJobApi(jobId, isCloudSession ? 60 : 25);
       setToast({ open: true, ...describeSyncJob(job, "Push", isCloudSession) });
+      schoolStatus.refresh();
     } catch (error) {
       console.error("Error during cloud push:", error);
       setToast({
@@ -648,14 +674,24 @@ function HeaderComponent({ selectedTab, hideTabs }) {
                                   />
                                 </IconButton>
                               </Tooltip>
-                              <Tooltip title="Push Data to Cloud">
+                              <Tooltip
+                                title={pushTooltip()}
+                              >
                                 <IconButton
                                   onClick={handleCloudPushAPI}
                                   type="icon"
                                   color="primary"
                                   disabled={isIconBtnLoading || !isOnline}
                                 >
-                                  <CloudUploadIcon style={{ fontSize: "32px" }} />
+                                  <Badge
+                                    badgeContent={schoolStatus.waiting}
+                                    color="error"
+                                    max={999}
+                                  >
+                                    <CloudUploadIcon
+                                      style={{ fontSize: "32px" }}
+                                    />
+                                  </Badge>
                                 </IconButton>
                               </Tooltip>
                             </>
@@ -1075,6 +1111,7 @@ function HeaderComponent({ selectedTab, hideTabs }) {
           </Toolbar>
         </Container>
       </AppBar>
+      <AutoSyncInfo status={autoSync} />
       <Dialog
         open={openNotificationDialog}
         onClose={handleNotificationDialogClose}

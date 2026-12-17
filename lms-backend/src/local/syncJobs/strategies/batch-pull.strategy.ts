@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { PulledRecord } from '../../../common/services/cloud-api.service';
 import { BaseSyncStrategy, PullResult, PushResult } from './base-sync-strategy';
 import { Batch as LocalBatch } from '../../../database/entities/local/batch.entity';
 import { School as LocalSchool } from '../../../database/entities/local/school.entity';
@@ -59,6 +60,7 @@ export class BatchPullStrategy extends BaseSyncStrategy {
         return result;
       }
 
+      const stored: PulledRecord[] = [];
       for (const cb of cloudBatches) {
         try {
           const existing = await localBatchRepo.findOne({
@@ -93,12 +95,14 @@ export class BatchPullStrategy extends BaseSyncStrategy {
           }
 
           result.processedRecords++;
+          stored.push({ id: cb.id, updated_at: cb.updated_at });
         } catch (err) {
           result.failedRecords++;
           result.errors.push(`Failed to pull batch ${cb.id}: ${err.message}`);
         }
       }
 
+      await this.acknowledgePull('BATCHES', stored);
       await this.updateJobProgress(result.processedRecords, cloudBatches.length);
       await this.updateSyncMetadata();
       this.logger.log(

@@ -113,14 +113,24 @@ export const resetPasswordQuery = (payload) => {
   `;
 };
 
-export const userResetPasswordQuery = (payload) => {
-  return `mutation {
-  updateUserPassword(user_id: "${payload.user_id}", password: "${payload.password}", old_password: "${payload.old_password}") {
-    user_id
+export const getMyAccountQuery = () => `
+  query {
+    getMyAccount {
+      email
+      first_name
+      last_name
+      phone_number
+    }
   }
-}
-  `;
-};
+`;
+
+export const updateMyAccountQuery = () => `
+  mutation UpdateMyAccount($input: UpdateMyAccountInput!) {
+    updateMyAccount(input: $input) {
+      access_token
+    }
+  }
+`;
 
 export const loginUserQuery = (payload) => {
   return `query{

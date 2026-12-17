@@ -327,6 +327,7 @@ export class UserService implements OnModuleInit {
       email: user.email,
       first_name: user.first_name,
       last_name: user.last_name,
+      phone_number: user.phone_number,
       is_active: user.is_active,
       is_verified: user.is_verified,
       sync_status: user.sync_status,
@@ -395,6 +396,7 @@ export class UserService implements OnModuleInit {
         email: input.email,
         first_name: input.first_name,
         last_name: input.last_name,
+        phone_number: input.phone_number?.trim() || null,
         password: hashedPassword,
         school,
         role,
@@ -622,6 +624,7 @@ export class UserService implements OnModuleInit {
             email: input.email,
             first_name: input.first_name,
             last_name: input.last_name,
+            phone_number: input.phone_number?.trim() || null,
             password: hashedPassword,
             school,
             role: studentRole,
@@ -966,6 +969,9 @@ export class UserService implements OnModuleInit {
 
     if (dto.first_name) user.first_name = dto.first_name;
     if (dto.last_name) user.last_name = dto.last_name;
+    if (dto.phone_number !== undefined) {
+      user.phone_number = dto.phone_number?.trim() || null;
+    }
     if (dto.email_id) user.email = dto.email_id;
     if (dto.password) {
       user.password = await bcrypt.hash(dto.password, 10);
@@ -979,6 +985,10 @@ export class UserService implements OnModuleInit {
         user.role = targetRole;
       }
     }
+
+    // Mark for sync, otherwise Push skips this edit (including new passwords)
+    user.sync_status = 'pending';
+    user.updated_at = new Date();
 
     await this.userRepo.save(user);
     return true;

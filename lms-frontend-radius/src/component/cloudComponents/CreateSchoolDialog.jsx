@@ -6,6 +6,9 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import FormHelperText from '@mui/material/FormHelperText';
+import Switch from '@mui/material/Switch';
 import { createSchoolAPI } from '../../service/services/cloud/schoolService';
 import { schoolsDataSingleton } from '../../utils/schoolsDataSingleton';
 
@@ -14,10 +17,10 @@ const CreateSchoolDialog = ({openSchoolDialog, handleSchoolDialogClose, getSchoo
     const [isLoading, setIsLoading] = React.useState(false);
 
 
-    const handleCreateSchoolAPI = async (schoolName) => {
+    const handleCreateSchoolAPI = async (schoolName, cloudOnly) => {
         try {
             setIsLoading(true);
-            const response = await createSchoolAPI(schoolName);
+            const response = await createSchoolAPI(schoolName, cloudOnly);
             if(response && response.data){
                await schoolsDataSingleton.refresh();
                getSchoolsAPI();
@@ -39,8 +42,7 @@ const CreateSchoolDialog = ({openSchoolDialog, handleSchoolDialogClose, getSchoo
         const formData = new FormData(event.currentTarget);
         const formJson = Object.fromEntries(formData.entries());
         const schoolName = formJson["School Name"];
-        console.log(schoolName);
-        handleCreateSchoolAPI(schoolName);
+        handleCreateSchoolAPI(schoolName, formJson["cloud_only"] === "on");
         handleSchoolDialogClose();
     }
 
@@ -77,6 +79,14 @@ const CreateSchoolDialog = ({openSchoolDialog, handleSchoolDialogClose, getSchoo
             variant="standard"
             disabled={isLoading}
           />
+          <FormControlLabel
+            sx={{ mt: 2 }}
+            control={<Switch name="cloud_only" disabled={isLoading} />}
+            label="Cloud mode"
+          />
+          <FormHelperText>
+            Turn on if the school uses only the cloud website. Leave off if it has a local server. You can change this later in the Schools list.
+          </FormHelperText>
         </DialogContent>
         <DialogActions sx={{marginY: 2}}>
           <Button onClick={handleSchoolDialogClose} sx={{textTransform: "none"}} disabled={isLoading} variant='outlined'>Cancel</Button>

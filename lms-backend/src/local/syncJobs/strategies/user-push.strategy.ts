@@ -75,6 +75,7 @@ export class UserPushStrategy extends BaseSyncStrategy {
           email: u.email,
           first_name: u.first_name,
           last_name: u.last_name,
+          phone_number: u.phone_number,
           password: u.password,
           is_active: u.is_active,
           is_verified: u.is_verified,
@@ -99,7 +100,10 @@ export class UserPushStrategy extends BaseSyncStrategy {
 
         for (const u of batchUsers) {
           if (!failedIds.has(u.universal_id)) {
-            await localUserRepo.update({ id: u.id }, { sync_status: 'synced' });
+            await localUserRepo.update({ id: u.id }, {
+              sync_status: 'synced',
+              updated_at: () => 'updated_at',
+            });
           }
         }
 

@@ -16,6 +16,11 @@ export class CreateStudentInput {
   @IsString()
   last_name: string;
 
+  @Field({ nullable: true })
+  @IsOptional()
+  @IsString()
+  phone_number?: string;
+
   @Field()
   @IsString()
   @MinLength(6)

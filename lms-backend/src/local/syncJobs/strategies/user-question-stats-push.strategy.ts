@@ -148,7 +148,7 @@ export class UserQuestionStatsPushStrategy extends BaseSyncStrategy {
           if (!failedIds.has(item.entity.id)) {
             await localStatsRepo.update(
               { id: item.entity.id },
-              { sync_status: 'synced' },
+              { sync_status: 'synced', updated_at: () => 'updated_at' },
             );
           }
         }

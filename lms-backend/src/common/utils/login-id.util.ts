@@ -1,4 +1,4 @@
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 
 /**
  * Generates a short uppercase school code from the school name (e.g. "Greenwood High" -> "GH", "Greenwood" -> "GR")
@@ -52,7 +52,7 @@ export function getRoleCode(roleName: string): string {
  * Always uses MAX(existing numeric suffix) + 1 so deleted users never cause collisions.
  */
 export async function generateNextLoginId(
-  dataSource: DataSource,
+  dataSource: DataSource | EntityManager,
   schoolId: string,
   schoolCode: string,
   roleName: string,

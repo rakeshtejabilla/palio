@@ -91,7 +91,10 @@ export class BatchPushStrategy extends BaseSyncStrategy {
 
         for (const b of batchSlice) {
           if (!failedIds.has(b.universal_id)) {
-            await localBatchRepo.update({ id: b.id }, { sync_status: 'synced' });
+            await localBatchRepo.update({ id: b.id }, {
+              sync_status: 'synced',
+              updated_at: () => 'updated_at',
+            });
           }
         }
 

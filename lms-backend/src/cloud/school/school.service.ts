@@ -68,6 +68,34 @@ export class SchoolService implements OnModuleInit {
     return this.repo.save(school);
   }
 
+  async setSchoolCloudOnly(id: string, cloudOnly: boolean): Promise<School> {
+    const school = await this.repo.findOneBy({ id });
+    if (!school) {
+      throw new Error(`School with id ${id} not found`);
+    }
+    school.cloud_only = cloudOnly;
+    this.logger.log(
+      `School "${school.name}" is now ${cloudOnly ? 'cloud only' : 'local + cloud'}`,
+    );
+    return this.repo.save(school);
+  }
+
+  /** Record counts, to compare with the local server before switching */
+  async getRecordCounts(id: string) {
+    const [row] = await this.repo.query(
+      `SELECT
+         (SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id
+           WHERE u.school_id = $1 AND u.deleted_at IS NULL AND r.name = 'student')::int AS students,
+         (SELECT COUNT(*) FROM users u JOIN roles r ON r.id = u.role_id
+           WHERE u.school_id = $1 AND u.deleted_at IS NULL AND r.name = 'teacher')::int AS teachers,
+         (SELECT COUNT(*) FROM batches WHERE school_id = $1)::int AS batches,
+         (SELECT COUNT(*) FROM user_question_stats
+           WHERE school_id = $1 AND deleted_at IS NULL)::int AS answers`,
+      [id],
+    );
+    return row;
+  }
+
   async deleteSchool(id: string): Promise<boolean> {
     const school = await this.repo.findOneBy({ id });
     if (!school) {

@@ -1,5 +1,8 @@
 import { axiosInstance } from "../middleware";
 import {
+  getAnalysisStatusQuery,
+  getAutoSyncStatusQuery,
+  isSchoolInCloudModeQuery,
   getSyncJobQuery,
   startPullSyncQuery,
   startPushSyncQuery,
@@ -42,6 +45,27 @@ export const getSyncJobApi = async (id) => {
     return data;
 };
 
+export const getAnalysisStatusApi = async () => {
+  const { data } = await axiosInstance.post("/", {
+    query: getAnalysisStatusQuery(),
+  });
+  return data;
+};
+
+export const isSchoolInCloudModeApi = async () => {
+  const { data } = await axiosInstance.post("/", {
+    query: isSchoolInCloudModeQuery(),
+  });
+  return data;
+};
+
+export const getAutoSyncStatusApi = async () => {
+  const { data } = await axiosInstance.post("/", {
+    query: getAutoSyncStatusQuery(),
+  });
+  return data;
+};
+
 /**
  * Poll a sync job until it finishes or `seconds` pass. Returns the last known
  * job, which may still be PENDING/RUNNING.
@@ -70,6 +94,10 @@ export const describeSyncJob = (job, action, isCloudSession) => {
     return { severity: "error", message: `${action} failed: ${job.error_message || "Unknown error"}` };
   }
   if (job?.status === "COMPLETED") {
+    // May explain what happened, e.g. how many answers are analysed
+    if (!job.error_message && job.current_step && job.current_step !== "Completed") {
+      return { severity: "success", message: job.current_step };
+    }
     // COMPLETED jobs can still carry errors for individual entities
     return job.error_message
       ? { severity: "error", message: `${action} finished with errors: ${job.error_message}` }
@@ -78,7 +106,8 @@ export const describeSyncJob = (job, action, isCloudSession) => {
   if (isCloudSession && job?.status !== "RUNNING") {
     return {
       severity: "info",
-      message: `${action} request saved. It will run automatically once the school's local server is online and its admin has logged in there.`,
+      message:
+        `${job?.current_step ? `${job.current_step}. ` : ""}${action} request saved. It will run automatically once the school's local server is online.`,
     };
   }
   return { severity: "info", message: `${action} is still running. Please check again in a minute.` };

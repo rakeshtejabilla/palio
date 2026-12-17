@@ -15,6 +15,7 @@ import { useState, useEffect } from "react";
 import { startPullSyncApi, waitForSyncJobApi, describeSyncJob } from "../../service/services/localSyncJobsApi";
 import { getSchoolAllocatedSubjectsAPI } from "../../service/services/cloud/curriculumService";
 import { getCurrentUser } from "../../utils/getCurrentUser";
+import { useSchoolStatus } from "../../hooks/useSchoolStatus";
 
 const PalioSchoolAdminCloudPage = () => {
   const [isBtnLoading, setBtnloading] = useState(false);
@@ -29,6 +30,7 @@ const PalioSchoolAdminCloudPage = () => {
 
   const currentUser = getCurrentUser();
   const isCloudSession = currentUser?.origin === "cloud";
+  const { cloudOnly } = useSchoolStatus();
 
   useEffect(() => {
     if (currentUser?.school_id) {
@@ -63,7 +65,9 @@ const PalioSchoolAdminCloudPage = () => {
 
         setToast({
           open: true,
-          message: "Pull requested. Waiting for the school's local server...",
+          message: cloudOnly
+            ? "Pull started..."
+            : "Pull requested. Waiting for the school's local server...",
           severity: "info",
         });
         // The school's local server picks up the request and runs the pull
@@ -95,7 +99,9 @@ const PalioSchoolAdminCloudPage = () => {
           School Cloud Portal
         </Typography>
         <Typography variant="body1" sx={{ color: "#666", mb: 4 }}>
-          Welcome, <b>{currentUser?.first_name} {currentUser?.last_name}</b>. Review your school's assigned curriculum and sync it to your local offline server.
+          Welcome, <b>{currentUser?.first_name} {currentUser?.last_name}</b>. {cloudOnly
+            ? "Your school uses the cloud website only. Review your school's assigned curriculum here."
+            : "Review your school's assigned curriculum and sync it to your local offline server."}
         </Typography>
 
         {/* Allocated Subjects Card */}
@@ -160,13 +166,15 @@ const PalioSchoolAdminCloudPage = () => {
               <>
                 <CloudDownload size={30} />
                 <Typography textTransform="none" fontSize="22px" fontWeight="600">
-                  Pull Data to Local LMS
+                  {cloudOnly ? "Pull Latest Analytics" : "Pull Data to Local LMS"}
                 </Typography>
               </>
             )}
           </Button>
           <Typography fontSize="14px" sx={{ pt: 1.5, color: "gray" }}>
-            Pulls allocated curriculum, questions, schools, and users into your local offline database. Your school's local server must be online with its admin logged in.
+            {cloudOnly
+              ? "Loads the latest analytics. Click Push first to analyse new answers."
+              : "Pulls allocated curriculum, questions, schools, and users into your local offline database. Your school's local server must be online with its admin logged in."}
           </Typography>
         </Box>
       </Box>

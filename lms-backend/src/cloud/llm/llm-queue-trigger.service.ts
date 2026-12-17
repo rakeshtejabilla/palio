@@ -14,6 +14,7 @@ export interface LLMTriggerOptions {
   delay?: number;
   priority?: number;
   pushedRecordIds?: string[]; // Specific record IDs that were just pushed
+  stats?: UserQuestionStats[]; // Already loaded records to analyse
 }
 
 export interface LLMTriggerResult {
@@ -55,10 +56,15 @@ export class LLMQueueTriggerService {
       jobIds: [],
       errors: [],
     };
+    // Taken before loading, so answers given meanwhile count as not analysed
+    const triggerTime = new Date().toISOString();
+    const answerCounts = await this.countAnswers(options);
 
     try {
       // Get user question stats that need analysis - either specific IDs or recent stats
-      const recentStats = options.pushedRecordIds && options.pushedRecordIds.length > 0
+      const recentStats = options.stats
+        ? options.stats
+        : options.pushedRecordIds && options.pushedRecordIds.length > 0
         ? await this.getSpecificPushedStats(options.schoolId, options.pushedRecordIds)
         : await this.getRecentlyPushedStats(options.schoolId);
       
@@ -84,7 +90,8 @@ export class LLMQueueTriggerService {
             const job = await this.queueService.enqueueStatsAnalysis(
               jobData.submissionData,
               {
-                delay: options.delay || 0,
+                // The job record below must exist before the job runs
+                delay: options.delay || 1000,
                 priority: options.priority || 1,
                 attempts: 3,
               }
@@ -99,7 +106,9 @@ export class LLMQueueTriggerService {
                   batchSize: options.batchSize,
                   delay: options.delay,
                   priority: options.priority,
-                  triggerTime: new Date().toISOString(),
+                  triggerTime,
+                  pairs: jobData.pairs,
+                  counts: jobData.pairs.map((p) => answerCounts.get(p) ?? 0),
                 }
               });
 
@@ -117,7 +126,9 @@ export class LLMQueueTriggerService {
               job_metadata: {
                 batchSize: options.batchSize,
                 mode: 'direct',
-                triggerTime: new Date().toISOString(),
+                triggerTime,
+                pairs: jobData.pairs,
+                counts: jobData.pairs.map((p) => answerCounts.get(p) ?? 0),
               },
             });
 
@@ -152,6 +163,29 @@ export class LLMQueueTriggerService {
     }
 
     return result;
+  }
+
+  /** Answers per 'user:deep_topic', to see later whether new ones arrived */
+  private async countAnswers(
+    options: LLMTriggerOptions,
+  ): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    if (options.stats) {
+      for (const s of options.stats) {
+        const pair = `${s.user_id}:${s.deep_topic_id}`;
+        counts.set(pair, (counts.get(pair) ?? 0) + 1);
+      }
+      return counts;
+    }
+    const rows = await this.cloudDataSource.query(
+      `SELECT user_id || ':' || deep_topic_id AS pair, COUNT(*)::int AS count
+       FROM user_question_stats
+       WHERE school_id = $1 AND deleted_at IS NULL AND deep_topic_id IS NOT NULL
+       GROUP BY 1`,
+      [options.schoolId],
+    );
+    for (const row of rows) counts.set(row.pair, row.count);
+    return counts;
   }
 
   /**
@@ -238,13 +272,13 @@ export class LLMQueueTriggerService {
   private async prepareAnalysisJobs(
     userTopicGroups: Map<string, UserQuestionStats[]>,
     options: LLMTriggerOptions
-  ): Promise<Array<{ submissionData: any; userCount: number; topicCount: number }>> {
+  ): Promise<Array<{ submissionData: any; userCount: number; topicCount: number; pairs: string[] }>> {
     const summaryRepo = this.cloudDataSource.getRepository(UserDeepTopicSummary);
     const statsRepo = this.cloudDataSource.getRepository(UserQuestionStats);
     
     // Group by batches for better performance
     const batchSize = options.batchSize || 10;
-    const jobs: Array<{ submissionData: any; userCount: number; topicCount: number }> = [];
+    const jobs: Array<{ submissionData: any; userCount: number; topicCount: number; pairs: string[] }> = [];
     const entries = Array.from(userTopicGroups.entries());
     
     for (let i = 0; i < entries.length; i += batchSize) {
@@ -299,7 +333,10 @@ export class LLMQueueTriggerService {
             }
           },
           userCount: processedUsers.size,
-          topicCount: processedTopics.size
+          topicCount: processedTopics.size,
+          pairs: batch.map(
+            ([, s]) => `${s[0].user_id}:${s[0].deep_topic_id}`,
+          ),
         });
       }
     }

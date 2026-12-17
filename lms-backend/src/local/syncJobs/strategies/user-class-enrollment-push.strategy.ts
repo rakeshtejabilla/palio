@@ -136,7 +136,7 @@ export class UserClassEnrollmentPushStrategy extends BaseSyncStrategy {
           if (!failedIds.has(item.entity.id)) {
             await localEnrollmentRepo.update(
               { id: item.entity.id },
-              { sync_status: 'synced' },
+              { sync_status: 'synced', updated_at: () => 'updated_at' },
             );
           }
         }

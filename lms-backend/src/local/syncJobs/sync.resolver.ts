@@ -1,10 +1,20 @@
-import { Resolver, Mutation, Query, Args, Context } from '@nestjs/graphql';
+import {
+  Resolver,
+  Mutation,
+  Query,
+  Args,
+  Context,
+  Field,
+  Int,
+  ObjectType,
+} from '@nestjs/graphql';
 import {
   UseGuards,
   BadRequestException,
   ForbiddenException,
 } from '@nestjs/common';
 import { SyncService } from './sync.service';
+import { CloudRequestPoller } from './cloud-request-poller.service';
 import { SyncJob } from '../../database/entities/local/sync-job.entity';
 import { StartPullSyncInput } from './dto/start-pull-sync.input';
 import { JwtAuthGuard as CloudJwtAuthGuard } from '../../cloud/auth/guards/jwt-auth.guard';
@@ -23,9 +33,49 @@ export interface AuthenticatedUser {
   school_id?: string | null;
 }
 
+@ObjectType()
+class AutoSyncStatus {
+  @Field({ description: 'The cloud could be reached at the last check' })
+  connected: boolean;
+
+  @Field({ description: 'The super admin switched this school to Cloud mode' })
+  cloud_mode: boolean;
+
+  @Field(() => Int, { description: 'Records the cloud does not have yet' })
+  unsent: number;
+
+  @Field({ nullable: true })
+  last_sync_at?: Date;
+
+  @Field(() => [String])
+  notices: string[];
+}
+
 @Resolver()
 export class SyncResolver {
-  constructor(private readonly syncService: SyncService) {}
+  constructor(
+    private readonly syncService: SyncService,
+    private readonly autoSync: CloudRequestPoller,
+  ) {}
+
+  @Query(() => AutoSyncStatus)
+  @UseGuards(LocalJwtAuthGuard, LocalRolesGuard)
+  @Roles('admin', 'teacher')
+  @NetworkAccess(NetworkMode.OFFLINE)
+  async getAutoSyncStatus(
+    @Context('req') req: { user: AuthenticatedUser },
+  ): Promise<AutoSyncStatus> {
+    const schoolId = req.user.school_id;
+    if (!schoolId) throw new BadRequestException('School ID not found in token.');
+    const { connected, cloud_mode, last_sync_at } = this.autoSync.getState();
+    return {
+      connected,
+      cloud_mode,
+      last_sync_at,
+      unsent: await this.autoSync.countUnsent(schoolId),
+      notices: await this.syncService.getRecentNotices(schoolId),
+    };
+  }
 
   /**
    * Pull data from cloud database to local database

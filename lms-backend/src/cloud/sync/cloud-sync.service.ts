@@ -1,4 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { In } from 'typeorm';
@@ -25,6 +30,7 @@ import {
   PushUserClassEnrollmentRecord,
   PushUserQuestionStatRecord,
   SyncPushResponse,
+  PulledRecordInput,
   PullSchoolResponse,
   PullUsersResponse,
   CloudUserPayload,
@@ -44,6 +50,90 @@ export class CloudSyncService {
     @InjectDataSource('cloud')
     private readonly cloudDataSource: DataSource,
   ) {}
+
+  /**
+   * A cloud-only school's data lives here; an old local server must not send
+   * its outdated copy.
+   */
+  async assertAcceptsLocalData(schoolId: string): Promise<void> {
+    const school = await this.cloudDataSource
+      .getRepository(CloudSchool)
+      .findOne({ where: { id: schoolId } });
+    if (school?.cloud_only) {
+      throw new ForbiddenException(
+        'This school is in Cloud mode, so data from its local server is not accepted.',
+      );
+    }
+  }
+
+  /** Anything a pull would bring to the school's local server */
+  async hasChangesForLocal(schoolId: string): Promise<boolean> {
+    const [row] = await this.cloudDataSource.query(
+      `SELECT EXISTS (SELECT 1 FROM users
+                WHERE school_id = $1 AND sync_status = 'pending' AND deleted_at IS NULL)
+           OR EXISTS (SELECT 1 FROM batches
+                WHERE school_id = $1 AND sync_status = 'pending')
+           OR EXISTS (SELECT 1 FROM user_batch_enrollment e
+                JOIN users u ON u.id = e.user_id AND u.deleted_at IS NULL
+                WHERE e.school_id = $1 AND e.sync_status = 'pending' AND e.deleted_at IS NULL)
+           OR EXISTS (SELECT 1 FROM user_class_enrollment e
+                JOIN users u ON u.id = e.user_id AND u.deleted_at IS NULL
+                WHERE e.school_id = $1 AND e.sync_status = 'pending' AND e.deleted_at IS NULL)
+           OR EXISTS (SELECT 1 FROM user_question_stats s
+                JOIN users u ON u.id = s.user_id AND u.deleted_at IS NULL
+                WHERE s.school_id = $1 AND s.sync_status = 'pending' AND s.deleted_at IS NULL)
+         AS found`,
+      [schoolId],
+    );
+    return row.found;
+  }
+
+  /**
+   * Records changed on the cloud are 'pending' until the school's local server
+   * confirms it stored them. A record edited again since then stays pending.
+   */
+  async acknowledgePull(
+    schoolId: string,
+    entity: string,
+    records: PulledRecordInput[],
+  ): Promise<number> {
+    const targets = {
+      USERS: CloudUser,
+      BATCHES: CloudBatch,
+      USER_BATCH_ENROLLMENTS: CloudUserBatchEnrollment,
+      USER_CLASS_ENROLLMENTS: CloudUserClassEnrollment,
+      USER_QUESTION_STATS: CloudUserQuestionStats,
+    };
+    const target = targets[entity];
+    if (!target) throw new BadRequestException(`Unknown entity: ${entity}`);
+    if (!records.length) return 0;
+
+    const repo = this.cloudDataSource.getRepository<any>(target);
+    const key = entity === 'USERS' ? 'universal_id' : 'id';
+    const seenAt = new Map(
+      records.map((r) => [r.id, new Date(r.updated_at).getTime()]),
+    );
+    const rows = await repo.find({
+      where: {
+        [key]: In([...seenAt.keys()]),
+        ...(entity === 'USERS'
+          ? { school: { id: schoolId } }
+          : { school_id: schoolId }),
+        sync_status: 'pending',
+      },
+    });
+    const ids = rows
+      .filter((r) => new Date(r.updated_at).getTime() === seenAt.get(r[key]))
+      .map((r) => r.id);
+    if (ids.length) {
+      await repo.update(
+        { id: In(ids) },
+        // Keep updated_at: 'newer edit wins' depends on it
+        { sync_status: 'synced', updated_at: () => 'updated_at' },
+      );
+    }
+    return ids.length;
+  }
 
   // ─── PULL: School ───────────────────────────────────────────────────────────
 
@@ -105,8 +195,6 @@ export class CloudSyncService {
         '(u.sync_status = :pending OR (u.updated_at > :last AND u.sync_status != :synced))',
         { pending: 'pending', last: lastPullAt, synced: 'synced' },
       );
-    } else if (hasLocalUsers) {
-      qb.andWhere('u.sync_status != :synced', { synced: 'synced' });
     }
 
     const users = await qb.getMany();
@@ -118,6 +206,7 @@ export class CloudSyncService {
       email: u.email,
       first_name: u.first_name,
       last_name: u.last_name,
+      phone_number: u.phone_number,
       password: u.password,
       is_active: u.is_active,
       is_verified: u.is_verified,
@@ -411,8 +500,9 @@ export class CloudSyncService {
         topic_id: e.topic_id,
         sub_topic_id: e.sub_topic_id,
         deep_topic_id: e.deep_topic_id,
-        start_date: e.start_date,
-        end_date: e.end_date,
+        start_date: e.start_date ? new Date(e.start_date) : undefined,
+        // The driver returns "date" columns as text, which GraphQL rejects
+        end_date: e.end_date ? new Date(e.end_date) : undefined,
         is_current: e.is_current,
         created_at: e.created_at,
         updated_at: e.updated_at,
@@ -510,8 +600,14 @@ export class CloudSyncService {
                 login_id: rec.login_id ?? existing.login_id,
                 first_name: rec.first_name,
                 last_name: rec.last_name,
+                // Not sent by local servers without this field; null clears it
+                phone_number:
+                  rec.phone_number === undefined
+                    ? existing.phone_number
+                    : rec.phone_number,
                 is_active: rec.is_active,
                 is_verified: rec.is_verified,
+                password: rec.password ?? existing.password,
                 sync_status: 'synced',
                 updated_at: rec.updated_at,
               },
@@ -527,6 +623,7 @@ export class CloudSyncService {
             email: rec.email,
             first_name: rec.first_name,
             last_name: rec.last_name,
+            phone_number: rec.phone_number,
             password: rec.password,
             is_active: rec.is_active,
             is_verified: rec.is_verified,
@@ -713,7 +810,13 @@ export class CloudSyncService {
         };
 
         if (existing) {
-          await enrollRepo.update({ id: rec.id }, data);
+          // Newer edit wins, like the other entities
+          if (
+            !rec.updated_at ||
+            new Date(rec.updated_at) > new Date(existing.updated_at)
+          ) {
+            await enrollRepo.update({ id: rec.id }, data);
+          }
         } else {
           await enrollRepo.save(enrollRepo.create({ id: rec.id, ...data }));
         }

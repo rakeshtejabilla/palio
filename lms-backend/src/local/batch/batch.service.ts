@@ -138,6 +138,7 @@ export class BatchService {
     await this.batchRepository.update(id, {
       ...data,
       sync_status: 'pending', // Mark as pending for synchronization after update
+      updated_at: new Date(),
     });
     return this.findById(id, user);
   }

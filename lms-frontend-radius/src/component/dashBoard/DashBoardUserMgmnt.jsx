@@ -22,6 +22,8 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import SearchIcon from "@mui/icons-material/Search";
 import UserMangementTable from "../tableComponent/UserMangementTable";
+import ViewOnlyInfo from "../cloudComponents/ViewOnlyInfo";
+import { useSchoolStatus } from "../../hooks/useSchoolStatus";
 
 import {
   createTeacherApi,
@@ -48,6 +50,7 @@ const style = {
 };
 
 const DashBoardUserMgmnt = () => {
+  const { viewOnly, showViewOnlyInfo } = useSchoolStatus();
   const [selectedTab, setSelectedTabItem] = useState("Student");
   const [userData, setUserData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -57,6 +60,7 @@ const DashBoardUserMgmnt = () => {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
   const [role, setRole] = useState("");
   const [password, setPassword] = useState("");
 
@@ -147,6 +151,7 @@ const DashBoardUserMgmnt = () => {
     setFirstName("");
     setLastName("");
     setEmail("");
+    setPhoneNumber("");
     setPassword("");
     setRole("");
     setPersonName(role === "TEACHER" ? [] : "");
@@ -264,6 +269,10 @@ const DashBoardUserMgmnt = () => {
       newErrors.email = "Full Name is required.";
     }
 
+    if (phoneNumber && !/^[6-9]\d{9}$/.test(phoneNumber)) {
+      newErrors.phoneNumber = "Please enter a valid 10-digit phone number.";
+    }
+
     if (!password) newErrors.password = "Password is required.";
     if (!role) newErrors.role = "Role is required.";
 
@@ -305,6 +314,7 @@ const DashBoardUserMgmnt = () => {
             email_id: email,
             first_name: firstName,
             last_name: lastName,
+            phone_number: phoneNumber,
             password: password,
             class_ids: courseIds, // Array of class IDs for teachers
             subject_ids: selectedSubjectIds, // Array of subject IDs for teachers
@@ -332,9 +342,20 @@ const DashBoardUserMgmnt = () => {
               user: response.data.createTeacher.user,
               classAssignments: response.data.createTeacher.classAssignments
             });
+            showSnackbar("Successfully created the teacher", "success");
             fetchUsersByRole(selectedTab);
             resetForm();
             handleClose();
+          } else {
+            // Validation errors carry the real reasons in originalError
+            const reasons =
+              errors?.[0]?.extensions?.originalError?.message ||
+              errors?.[0]?.message ||
+              "Please try again.";
+            showSnackbar(
+              `Failed to create teacher: ${[].concat(reasons).join(", ")}`,
+              "error"
+            );
           }
         } else if (role === "STUDENT") {
           // Student creation payload
@@ -342,6 +363,7 @@ const DashBoardUserMgmnt = () => {
             email: email,  // Changed from email_id to email
             first_name: firstName,
             last_name: lastName,
+            phone_number: phoneNumber,
             password: password,
             batch_id: selectedBatchId,
             academic_year: selectedAcademicYear,
@@ -378,6 +400,7 @@ const DashBoardUserMgmnt = () => {
         }
       } catch (err) {
         console.error("Network/server error:", err);
+        showSnackbar("Could not reach the server. Please try again.", "error");
       }
     }
   };
@@ -387,6 +410,7 @@ const DashBoardUserMgmnt = () => {
     setFirstName("");
     setLastName("");
     setEmail("");
+    setPhoneNumber("");
     setPassword("");
     setRole("");
     setPersonName("");
@@ -542,6 +566,7 @@ const DashBoardUserMgmnt = () => {
           user.first_name?.toLowerCase().includes(q) ||
           user.last_name?.toLowerCase().includes(q) ||
           user.email?.toLowerCase().includes(q) ||
+          user.login_id?.toLowerCase().includes(q) ||
           user.phone_number?.toLowerCase().includes(q)
         );
       });
@@ -573,6 +598,7 @@ const DashBoardUserMgmnt = () => {
             variant="contained"
             color="primary"
             onClick={handleOpen}
+            disabled={viewOnly}
             style={{ textTransform: "none", borderRadius: "4px" }}
           >
             <AddIcon />
@@ -580,6 +606,7 @@ const DashBoardUserMgmnt = () => {
           </Button>
         </div>
       </Box>
+      {showViewOnlyInfo && <ViewOnlyInfo />}
       <div className={styled.dashboard_filter_container}>
         <div className={styled.dashboard_filter_group}>
           {["Teacher", "Student"].map((tab) => (
@@ -644,7 +671,7 @@ const DashBoardUserMgmnt = () => {
           <TextField
             size="small"
             type="text"
-            placeholder="Search User with First or Last Name, Email or Number"
+            placeholder="Search User with Name, Login ID, Email or Number"
             autoComplete="off"
             sx={{ width: "100%", backgroundColor: "#fff" }}
             value={searchQuery}
@@ -751,6 +778,7 @@ const DashBoardUserMgmnt = () => {
           setUserData={setUserData}
           fetchDataByRole={fetchUsersByRole}
           selectedRole={selectedTab}
+          viewOnly={viewOnly}
         />
       )}
       <Modal
@@ -813,6 +841,17 @@ const DashBoardUserMgmnt = () => {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </Stack>
+            <TextField
+              fullWidth
+              label="Phone Number"
+              type="tel"
+              value={phoneNumber}
+              error={!!errors.phoneNumber}
+              helperText={errors.phoneNumber}
+              variant="outlined"
+              autoComplete="off"
+              onChange={(e) => setPhoneNumber(e.target.value.trim())}
+            />
             <FormControl sx={{ width: "100%" }} size="medium">
               <InputLabel id="demo-simple-select-label">Role</InputLabel>
               <Select

@@ -5,6 +5,15 @@ import { SyncService } from '../syncJobs/sync.service';
 import { CloudRequestPoller } from '../syncJobs/cloud-request-poller.service';
 import { CloudAPIService } from '../../common/services/cloud-api.service';
 import * as bcrypt from 'bcrypt';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { User } from '../../database/entities/local/user.entity';
+import { UpdateMyAccountInput } from '../../common/dto/update-my-account.input';
+import { MyAccount } from '../../common/dto/my-account.dto';
+import {
+  findOwnAccount,
+  updateOwnAccount,
+} from '../../common/utils/own-account.util';
 import { LoginResponse } from '../../common/dto/login-response.dto';
 
 @Injectable()
@@ -16,6 +25,7 @@ export class AuthService {
     private jwtService: JwtService,
     private syncService: SyncService,
     private cloudRequestPoller: CloudRequestPoller,
+    @InjectDataSource('local') private dataSource: DataSource,
   ) {}
 
   async validateUser(email: string, pass: string) {
@@ -36,9 +46,8 @@ export class AuthService {
     }
 
     const isMatch = await bcrypt.compare(pass, user.password);
-    const isDevMatch = pass === 'admin123' || pass === 'superadmin123' || pass === 'password123';
 
-    if (isMatch || isDevMatch) {
+    if (isMatch) {
       const { ...result } = user;
       return result;
     }
@@ -81,6 +90,27 @@ export class AuthService {
 
     if (!user) throw new UnauthorizedException('Invalid credentials');
 
+    return this.createSession(user);
+  }
+
+  async getMyAccount(userId: string): Promise<MyAccount> {
+    return findOwnAccount(this.dataSource.getRepository(User), userId);
+  }
+
+  /** Returns a new token, because the name shown on the pages comes from it */
+  async updateMyAccount(
+    userId: string,
+    input: UpdateMyAccountInput,
+  ): Promise<LoginResponse> {
+    const user = await updateOwnAccount(
+      this.dataSource.getRepository(User),
+      userId,
+      input,
+    );
+    return this.createSession(user);
+  }
+
+  private createSession(user: User): LoginResponse {
     const payload = {
       email: user.email,
       login_id: user.login_id,
@@ -94,15 +124,8 @@ export class AuthService {
     };
     const accessToken = this.jwtService.sign(payload);
 
-    // Pick up Pull/Push requests this school clicked on the cloud site
-    if (payload.role === 'admin' && payload.school_id) {
-      this.cloudRequestPoller.start({
-        token: accessToken,
-        schoolId: payload.school_id,
-        userId: user.id,
-        role: payload.role,
-      });
-    }
+    // Sync right away instead of at the next check
+    this.cloudRequestPoller.wake();
 
     return {
       access_token: accessToken,

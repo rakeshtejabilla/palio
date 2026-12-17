@@ -34,7 +34,11 @@ import { getAllSubTopicsByTopicIDApi } from "../../service/services/localSubTopi
 import { getAllDeepTopicsBySubTopicIdApi } from "../../service/services/localDeepTopicsPalioManagementApi";
 import { getCurrentUser } from "../../utils/getCurrentUser";
 
+import ViewOnlyInfo from "../cloudComponents/ViewOnlyInfo";
+import { useSchoolStatus } from "../../hooks/useSchoolStatus";
+
 export default function PalioStudentDashBoard() {
+  const { viewOnly, showViewOnlyInfo } = useSchoolStatus();
   const navigate = useNavigate();
 
   const currentUser = getCurrentUser();
@@ -357,6 +361,7 @@ export default function PalioStudentDashBoard() {
 
   return (
     <Box id="dashboard">
+      {showViewOnlyInfo && <ViewOnlyInfo />}
       {selectedSubBtn && (
         <div
           className={styled.dashboard_content_mgmnt_conatiner}
@@ -1108,6 +1113,7 @@ export default function PalioStudentDashBoard() {
                                     className="open-button"
                                     variant="outlined"
                                     sx={{ borderRadius: "4px", width: "100%" }}
+                                    disabled={viewOnly}
                                     onClick={() =>
                                       handleStartPracticeBtn(deepTopic)
                                     }

@@ -321,6 +321,7 @@ export class EnrollmentService {
     for (const e of enrollments) {
       e.is_current = false;
       e.end_date = new Date();
+      e.sync_status = 'pending';
     }
     await this.enrollmentRepository.save(enrollments);
 

@@ -149,6 +149,9 @@ export class LocalUsersResponse {
   @Field()
   last_name: string;
 
+  @Field({ nullable: true })
+  phone_number?: string;
+
   @Field()
   is_active: boolean;
 

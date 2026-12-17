@@ -22,6 +22,15 @@ export class SyncPushResponse {
   message?: string;
 }
 
+@InputType()
+export class PulledRecordInput {
+  @Field()
+  id: string; // universal_id for USERS
+
+  @Field()
+  updated_at: Date;
+}
+
 // ─── School pull ───────────────────────────────────────────────────────────────
 
 @ObjectType()
@@ -74,6 +83,9 @@ export class PushUserRecord {
   last_name?: string;
 
   @Field({ nullable: true })
+  phone_number?: string;
+
+  @Field({ nullable: true })
   password?: string;
 
   @Field({ nullable: true })
@@ -114,6 +126,9 @@ export class CloudUserPayload {
 
   @Field({ nullable: true })
   last_name?: string;
+
+  @Field({ nullable: true })
+  phone_number?: string;
 
   @Field({ nullable: true })
   password?: string;

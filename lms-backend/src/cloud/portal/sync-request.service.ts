@@ -13,7 +13,7 @@ import { SyncDirection } from '../../local/syncJobs/enums/sync-direction.enum';
 import { SyncEntity } from '../../local/syncJobs/enums/sync-entity.enum';
 import { SyncStatus } from '../../local/syncJobs/enums/sync-status.enum';
 
-type StoredRequest = SyncJob & { entities: SyncEntity[] };
+type StoredRequest = SyncJob & { entities: SyncEntity[]; note?: string };
 
 const REQUEST_TTL_SECONDS = 7 * 24 * 60 * 60;
 // A claimed request that never reports back may be picked up again after this
@@ -48,22 +48,74 @@ export class SyncRequestService implements OnModuleDestroy {
   private requestKey = (id: string) => `palio:sync-request:${id}`;
   private openKey = (schoolId: string, direction: SyncDirection) =>
     `palio:sync-open:${schoolId}:${direction}`;
+  private pushedKey = (schoolId: string) => `palio:last-push:${schoolId}`;
   private seenKey = (schoolId: string) => `palio:sync-seen:${schoolId}`;
 
   async create(
     direction: SyncDirection.PULL | SyncDirection.PUSH,
     entities: SyncEntity[],
     user: { sub: string; role: string; school_id: string },
+    note?: string,
   ): Promise<SyncJob> {
     // Repeated clicks reuse the request that is still waiting
     const openId = await this.redis.get(
       this.openKey(user.school_id, direction),
     );
     const open = openId ? await this.load(openId) : null;
-    if (open?.status === SyncStatus.PENDING) return this.describe(open);
+    if (open?.status === SyncStatus.PENDING) {
+      open.note = note;
+      await this.save(open);
+      return this.describe(open);
+    }
 
+    const request = this.build(direction, entities, user, note);
+    await this.save(request);
+    await this.redis.set(
+      this.openKey(user.school_id, direction),
+      request.id,
+      'EX',
+      REQUEST_TTL_SECONDS,
+    );
+    this.logger.log(`${direction} requested for school ${user.school_id}`);
+    return this.describe(request);
+  }
+
+  /** Cloud-only school: nothing to wait for, the click is done right away */
+  async createCompleted(
+    direction: SyncDirection.PULL | SyncDirection.PUSH,
+    user: { sub: string; role: string; school_id: string },
+    note: string,
+  ): Promise<SyncJob> {
+    const request = this.build(direction, [], user, note);
+    request.status = SyncStatus.COMPLETED;
+    request.progress_percentage = 100;
+    request.started_at = request.completed_at = new Date();
+    await this.save(request);
+    return this.describe(request);
+  }
+
+  async recordPush(schoolId: string, errorMessage?: string): Promise<void> {
+    await this.redis.set(
+      this.pushedKey(schoolId),
+      JSON.stringify({ at: new Date(), error: errorMessage || null }),
+    );
+  }
+
+  async getLastPush(
+    schoolId: string,
+  ): Promise<{ at: string; error: string | null } | null> {
+    const raw = await this.redis.get(this.pushedKey(schoolId));
+    return raw ? JSON.parse(raw) : null;
+  }
+
+  private build(
+    direction: SyncDirection,
+    entities: SyncEntity[],
+    user: { sub: string; role: string; school_id: string },
+    note?: string,
+  ): StoredRequest {
     const now = new Date();
-    const request = {
+    return {
       id: randomUUID(),
       school_id: user.school_id,
       initiated_by_user_id: user.sub,
@@ -91,17 +143,8 @@ export class SyncRequestService implements OnModuleDestroy {
       created_at: now,
       updated_at: now,
       entities,
+      note,
     } as StoredRequest;
-
-    await this.save(request);
-    await this.redis.set(
-      this.openKey(user.school_id, direction),
-      request.id,
-      'EX',
-      REQUEST_TTL_SECONDS,
-    );
-    this.logger.log(`${direction} requested for school ${user.school_id}`);
-    return this.describe(request);
   }
 
   async get(id: string, schoolId: string): Promise<SyncJob> {
@@ -167,6 +210,12 @@ export class SyncRequestService implements OnModuleDestroy {
     } else {
       request.current_step = 'Completed';
     }
+    if (request.note) {
+      // Cloud-only jobs have nothing else to report
+      request.current_step = request.entities.length
+        ? `${request.note} ${request.current_step}`
+        : request.note;
+    }
     return request;
   }
 
@@ -202,7 +251,9 @@ export class SyncRequestService implements OnModuleDestroy {
     const request = await this.load(id);
     if (!request) throw new NotFoundException(`Sync job ${id} not found`);
     if (request.school_id !== schoolId) {
-      throw new ForbiddenException('You are not allowed to view this sync job.');
+      throw new ForbiddenException(
+        'You are not allowed to view this sync job.',
+      );
     }
     return request;
   }

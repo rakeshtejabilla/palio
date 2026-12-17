@@ -3,11 +3,10 @@ import {
   Logger,
   BadRequestException,
   NotFoundException,
-  UnauthorizedException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, In } from 'typeorm';
-import * as bcrypt from 'bcrypt';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import { CloudClass } from '../../database/entities/cloud/class.entity';
 import { CloudSubject } from '../../database/entities/cloud/subject.entity';
@@ -19,24 +18,16 @@ import { CloudSchoolClassAllocation } from '../../database/entities/cloud/school
 import { CloudSchoolSubjectAllocation } from '../../database/entities/cloud/school-subject-allocation.entity';
 import { Batch as CloudBatch } from '../../database/entities/cloud/batch.entity';
 import { User as CloudUser } from '../../database/entities/cloud/user.entity';
-import { Role as CloudRole } from '../../database/entities/cloud/role.entity';
 import { School as CloudSchool } from '../../database/entities/cloud/school.entity';
 import { UserBatchEnrollment as CloudUserBatchEnrollment } from '../../database/entities/cloud/user-batch-enrollment.entity';
 import { UserClassEnrollment as CloudUserClassEnrollment } from '../../database/entities/cloud/user-class-enrollment.entity';
 import { UserQuestionStats as CloudUserQuestionStats } from '../../database/entities/cloud/user-question-stats.entity';
 import { UserDeepTopicSummary as CloudUserDeepTopicSummary } from '../../database/entities/cloud/user-deep-topic-summary.entity';
-import { LLMQueueTriggerService } from '../llm/llm-queue-trigger.service';
-import {
-  generateNextLoginId,
-  generateUniqueSchoolCode,
-} from '../../common/utils/login-id.util';
+import { generateUniqueSchoolCode } from '../../common/utils/login-id.util';
 import { E_Verdict } from '../../local/user-question-stats/enums/verdict.enum';
 import { SubmitAnswerInputData } from '../../local/user-question-stats/dto/submit-answer-input-data.input';
 import { SubmitAnswersResponse } from '../../local/user-question-stats/dto/submit-answers-response.dto';
-import { CreateStudentInput } from '../../local/user/dto/create-student.input';
-import { CreateTeacherInput } from '../../local/user/dto/create-teacher.input';
 import { LocalUsersResponse } from '../../local/user/dto/local-users-response.dto';
-import { CreateStudentsResult } from '../../local/user/dto/create-students-result.dto';
 
 @Injectable()
 export class CloudPortalService {
@@ -44,10 +35,91 @@ export class CloudPortalService {
 
   constructor(
     @InjectDataSource('cloud') private readonly cloudDataSource: DataSource,
-    private readonly llmTrigger: LLMQueueTriggerService,
   ) {}
 
+  // ─── School type ───────────────────────────────────────────────────────────
+
+  async isCloudOnly(schoolId: string): Promise<boolean> {
+    const school = await this.cloudDataSource
+      .getRepository(CloudSchool)
+      .findOne({ where: { id: schoolId } });
+    return !!school?.cloud_only;
+  }
+
+  /**
+   * In Local mode everything changes on the school's local server only: changes
+   * on both sides would clash, e.g. give two people the same login ID.
+   */
+  async assertCloudMode(schoolId: string): Promise<void> {
+    if (!(await this.isCloudOnly(schoolId))) {
+      throw new ForbiddenException(
+        'This school is in Local mode, so the cloud website is view only. Please use the local server of your school.',
+      );
+    }
+  }
+
   // ─── Classes & Curriculum (school-isolated via allocations & enrollments) ──
+
+  /** Allocated to the school and, for teachers/students, assigned to them */
+  async visibleSubjectIds(user: any): Promise<number[]> {
+    return (await this.getAllSubjects(user)).map((s) => s.id);
+  }
+
+  /** Subjects of every class this user is in (for the assign dialog) */
+  async getSubjectsOfUserClasses(userId: string, user: any): Promise<any[]> {
+    const enrollments = await this.cloudDataSource
+      .getRepository(CloudUserClassEnrollment)
+      .find({
+        where: { user_id: userId, school_id: user.school_id, is_current: true },
+      });
+    const classIds = new Set(enrollments.map((e) => e.class_id));
+    const subjects = await this.getAllSubjects({ ...user, role: 'admin' });
+    return subjects.filter((s) => classIds.has(s.class_id));
+  }
+
+  async getAllTopics(user: any): Promise<CloudTopic[]> {
+    return this.cloudDataSource.getRepository(CloudTopic).find({
+      where: { subject_id: In(await this.visibleSubjectIds(user)) },
+      order: { id: 'ASC' },
+    });
+  }
+
+  async getAllSubTopics(user: any): Promise<CloudSubTopic[]> {
+    return this.cloudDataSource.getRepository(CloudSubTopic).find({
+      where: { topic: { subject_id: In(await this.visibleSubjectIds(user)) } },
+      order: { id: 'ASC' },
+    });
+  }
+
+  async getAllDeepTopics(user: any): Promise<CloudDeepTopic[]> {
+    return this.cloudDataSource.getRepository(CloudDeepTopic).find({
+      where: {
+        subTopic: {
+          topic: { subject_id: In(await this.visibleSubjectIds(user)) },
+        },
+      },
+      order: { id: 'ASC' },
+    });
+  }
+
+  /** Students only see the topics, sub-topics and deep topics assigned to them */
+  private async isAssigned(
+    user: any,
+    column: 'topic_id' | 'sub_topic_id' | 'deep_topic_id',
+  ): Promise<(id: number) => boolean> {
+    if (user.role !== 'student') return () => true;
+    const rows = await this.cloudDataSource
+      .getRepository(CloudUserClassEnrollment)
+      .find({
+        where: {
+          user_id: user.sub,
+          school_id: user.school_id,
+          is_current: true,
+        },
+      });
+    const ids = new Set(rows.map((r) => r[column]));
+    return (id) => ids.has(id);
+  }
 
   async getAllClasses(user: any): Promise<CloudClass[]> {
     const allocRepo = this.cloudDataSource.getRepository(CloudSchoolClassAllocation);
@@ -126,31 +198,48 @@ export class CloudPortalService {
     }));
   }
 
-  async getAllTopicsBySubjectId(subjectId: number): Promise<CloudTopic[]> {
-    return this.cloudDataSource
-      .getRepository(CloudTopic)
-      .find({ where: { subject_id: subjectId }, order: { id: 'ASC' } });
+  async getAllTopicsBySubjectId(subjectId: number, user: any): Promise<CloudTopic[]> {
+    const subjectIds = await this.visibleSubjectIds(user);
+    const rows = await this.cloudDataSource.getRepository(CloudTopic).find({
+      where: { subject_id: subjectId, subject: { id: In(subjectIds) } },
+      order: { id: 'ASC' },
+    });
+    const assigned = await this.isAssigned(user, 'topic_id');
+    return rows.filter((row) => assigned(row.id));
   }
 
-  async getAllSubTopicsByTopicId(topicId: number): Promise<CloudSubTopic[]> {
-    return this.cloudDataSource
-      .getRepository(CloudSubTopic)
-      .find({ where: { topic_id: topicId }, order: { id: 'ASC' } });
+  async getAllSubTopicsByTopicId(topicId: number, user: any): Promise<CloudSubTopic[]> {
+    const subjectIds = await this.visibleSubjectIds(user);
+    const rows = await this.cloudDataSource.getRepository(CloudSubTopic).find({
+      where: { topic_id: topicId, topic: { subject_id: In(subjectIds) } },
+      order: { id: 'ASC' },
+    });
+    const assigned = await this.isAssigned(user, 'sub_topic_id');
+    return rows.filter((row) => assigned(row.id));
   }
 
-  async getAllDeepTopicsBySubTopicId(subTopicId: number): Promise<CloudDeepTopic[]> {
-    return this.cloudDataSource
-      .getRepository(CloudDeepTopic)
-      .find({ where: { sub_topic_id: subTopicId }, order: { id: 'ASC' } });
+  async getAllDeepTopicsBySubTopicId(subTopicId: number, user: any): Promise<CloudDeepTopic[]> {
+    const subjectIds = await this.visibleSubjectIds(user);
+    const rows = await this.cloudDataSource.getRepository(CloudDeepTopic).find({
+      where: { sub_topic_id: subTopicId, subTopic: { topic: { subject_id: In(subjectIds) } } },
+      order: { id: 'ASC' },
+    });
+    const assigned = await this.isAssigned(user, 'deep_topic_id');
+    return rows.filter((row) => assigned(row.id));
   }
 
-  async getPracticeQuestions(deepTopicId: number): Promise<CloudPracticeQuestion[]> {
+  async getPracticeQuestions(deepTopicId: number, user: any): Promise<CloudPracticeQuestion[]> {
+    const deepTopics = await this.getAllDeepTopics(user);
+    const assigned = await this.isAssigned(user, 'deep_topic_id');
+    if (!deepTopics.some((d) => d.id === deepTopicId) || !assigned(deepTopicId)) {
+      return [];
+    }
     return this.cloudDataSource
       .getRepository(CloudPracticeQuestion)
       .find({ where: { deep_topic_id: deepTopicId }, order: { id: 'ASC' } });
   }
 
-  // ─── Quiz submission & immediate LLM trigger ───────────────────────────────
+  // ─── Quiz submission ───────────────────────────────
 
   async submitAnswers(
     verdict: E_Verdict,
@@ -160,6 +249,7 @@ export class CloudPortalService {
     if (!Array.isArray(inputData) || !inputData.length) {
       throw new BadRequestException('No answers supplied');
     }
+    await this.assertCloudMode(user.school_id);
 
     const statsRepo = this.cloudDataSource.getRepository(CloudUserQuestionStats);
     const pqRepo = this.cloudDataSource.getRepository(CloudPracticeQuestion);
@@ -200,24 +290,14 @@ export class CloudPortalService {
         label1: pq?.label1,
         label2: pq?.label2,
         deep_topic_name: dt?.name,
-        sync_status: 'synced',
+        sync_status: 'pending',
       });
 
       const saved = await statsRepo.save(stat);
       savedIds.push(saved.id);
     }
 
-    if (savedIds.length > 0 && user.school_id) {
-      try {
-        await this.llmTrigger.triggerAnalysisJobs({
-          schoolId: user.school_id,
-          pushedRecordIds: savedIds,
-        });
-      } catch (err) {
-        this.logger.warn(`Cloud LLM trigger after submitAnswers: ${err.message}`);
-      }
-    }
-
+    // Analysis starts when an admin or teacher clicks Push
     return {
       success: true,
       message: `Saved ${savedIds.length} answer(s) in Cloud.`,
@@ -238,6 +318,12 @@ export class CloudPortalService {
 
   // ─── Batches, Users & Enrollments (multi-tenant per school_id) ────────────
 
+  async getBatchesOfAllSchools(): Promise<CloudBatch[]> {
+    return this.cloudDataSource
+      .getRepository(CloudBatch)
+      .find({ order: { name: 'ASC' } });
+  }
+
   async getAllBatches(schoolId: string): Promise<CloudBatch[]> {
     return this.cloudDataSource
       .getRepository(CloudBatch)
@@ -245,10 +331,20 @@ export class CloudPortalService {
   }
 
   async createBatch(name: string, schoolId: string): Promise<CloudBatch> {
+    await this.assertCloudMode(schoolId);
     const batchRepo = this.cloudDataSource.getRepository(CloudBatch);
     const schoolRepo = this.cloudDataSource.getRepository(CloudSchool);
     const school = await schoolRepo.findOne({ where: { id: schoolId } });
     if (!school) throw new NotFoundException('School not found');
+
+    const duplicate = await batchRepo.findOne({
+      where: { name: name.trim(), school_id: schoolId },
+    });
+    if (duplicate) {
+      throw new BadRequestException(
+        `Batch with name '${name.trim()}' already exists in this school.`,
+      );
+    }
 
     const batch = batchRepo.create({
       id: uuidv4(),
@@ -256,21 +352,24 @@ export class CloudPortalService {
       name: name.trim(),
       school_id: schoolId,
       school,
-      sync_status: 'synced',
+      sync_status: 'pending',
     });
     return batchRepo.save(batch);
   }
 
   async updateBatch(id: string, name: string, schoolId: string): Promise<CloudBatch> {
+    await this.assertCloudMode(schoolId);
     const batchRepo = this.cloudDataSource.getRepository(CloudBatch);
     const batch = await batchRepo.findOne({ where: { id, school_id: schoolId } });
     if (!batch) throw new NotFoundException(`Batch ${id} not found`);
     if (name) batch.name = name.trim();
+    batch.sync_status = 'pending';
     batch.updated_at = new Date();
     return batchRepo.save(batch);
   }
 
   async deleteBatch(id: string, schoolId: string): Promise<boolean> {
+    await this.assertCloudMode(schoolId);
     const batchRepo = this.cloudDataSource.getRepository(CloudBatch);
     const res = await batchRepo.delete({ id, school_id: schoolId });
     return (res.affected ?? 0) > 0;
@@ -326,7 +425,15 @@ export class CloudPortalService {
   }
 
   async getUsersByRole(schoolId: string, roleName: string): Promise<LocalUsersResponse[]> {
-    const users = await this.cloudDataSource
+    return this.listUsers(schoolId, [roleName.toLowerCase()]);
+  }
+
+  async listUsers(
+    schoolId: string,
+    roleNames: string[],
+    ids?: string[],
+  ): Promise<LocalUsersResponse[]> {
+    const query = this.cloudDataSource
       .getRepository(CloudUser)
       .createQueryBuilder('user')
       .leftJoinAndSelect('user.school', 'school')
@@ -334,10 +441,11 @@ export class CloudPortalService {
       .leftJoinAndSelect('user.batchEnrollments', 'batchEnrollments')
       .leftJoinAndSelect('batchEnrollments.batch', 'batch')
       .where('user.school_id = :schoolId', { schoolId })
-      .andWhere('LOWER(role.name) = LOWER(:roleName)', { roleName })
+      .andWhere('LOWER(role.name) IN (:...roleNames)', { roleNames })
       .andWhere('user.deleted_at IS NULL')
-      .orderBy('user.created_at', 'DESC')
-      .getMany();
+      .orderBy('user.created_at', 'DESC');
+    if (ids) query.andWhere('user.id = ANY(:ids)', { ids });
+    const users = await query.getMany();
 
     return users.map((u) => ({
       id: u.id,
@@ -378,6 +486,7 @@ export class CloudPortalService {
       email: u.email,
       first_name: u.first_name,
       last_name: u.last_name,
+      phone_number: u.phone_number,
       is_active: u.is_active,
       is_verified: u.is_verified,
       sync_status: u.sync_status,
@@ -387,150 +496,17 @@ export class CloudPortalService {
     }));
   }
 
-  private async ensureSchoolCode(school: CloudSchool): Promise<string> {
+  async ensureSchoolCode(
+    school: CloudSchool,
+    em: EntityManager,
+  ): Promise<string> {
     if (school.school_code) return school.school_code;
-    const schoolRepo = this.cloudDataSource.getRepository(CloudSchool);
+    const schoolRepo = em.getRepository(CloudSchool);
     const all = await schoolRepo.find({ select: ['school_code'] });
     const codes = all.map((s) => s.school_code).filter(Boolean) as string[];
     const code = generateUniqueSchoolCode(school.name, codes);
     await schoolRepo.update({ id: school.id }, { school_code: code });
     school.school_code = code;
     return code;
-  }
-
-  async createTeacher(input: CreateTeacherInput, authUser: any) {
-    if (authUser.role !== 'admin') {
-      throw new UnauthorizedException('Only school admins can create teachers');
-    }
-    const userRepo = this.cloudDataSource.getRepository(CloudUser);
-    const roleRepo = this.cloudDataSource.getRepository(CloudRole);
-    const schoolRepo = this.cloudDataSource.getRepository(CloudSchool);
-    const enrollRepo = this.cloudDataSource.getRepository(CloudUserClassEnrollment);
-
-    const role = await roleRepo.findOne({ where: { name: 'teacher' } });
-    const school = await schoolRepo.findOne({ where: { id: authUser.school_id } });
-    if (!role || !school) throw new NotFoundException('Role or school not found');
-
-    const schoolCode = await this.ensureSchoolCode(school);
-    const loginId = await generateNextLoginId(
-      this.cloudDataSource,
-      school.id,
-      schoolCode,
-      'teacher',
-    );
-    const hashedPassword = await bcrypt.hash(input.password, 10);
-
-    const saved = await userRepo.save(
-      userRepo.create({
-        email: input.email,
-        first_name: input.first_name,
-        last_name: input.last_name,
-        password: hashedPassword,
-        school,
-        role,
-        universal_id: uuidv4(),
-        login_id: loginId,
-        sync_status: 'synced',
-      }),
-    );
-
-    if (input.class_ids?.length) {
-      for (const cid of input.class_ids) {
-        await enrollRepo.save(
-          enrollRepo.create({
-            id: uuidv4(),
-            universal_id: saved.universal_id,
-            user_id: saved.id,
-            school_id: school.id,
-            class_id: cid,
-            is_current: true,
-            sync_status: 'synced',
-          }),
-        );
-      }
-    }
-
-    return {
-      user: saved,
-      message: `Teacher created with Login ID ${loginId}`,
-    };
-  }
-
-  async createStudents(
-    inputs: CreateStudentInput[],
-    authUser: any,
-  ): Promise<CreateStudentsResult> {
-    if (!['admin', 'teacher'].includes(authUser.role)) {
-      throw new UnauthorizedException('Only admins and teachers can create students');
-    }
-
-    const userRepo = this.cloudDataSource.getRepository(CloudUser);
-    const roleRepo = this.cloudDataSource.getRepository(CloudRole);
-    const schoolRepo = this.cloudDataSource.getRepository(CloudSchool);
-    const batchEnrollRepo = this.cloudDataSource.getRepository(CloudUserBatchEnrollment);
-
-    const role = await roleRepo.findOne({ where: { name: 'student' } });
-    const school = await schoolRepo.findOne({ where: { id: authUser.school_id } });
-    if (!role || !school) throw new NotFoundException('Role or school not found');
-
-    const schoolCode = await this.ensureSchoolCode(school);
-    const created: any[] = [];
-    const failures: any[] = [];
-    let offset = 0;
-
-    for (let i = 0; i < inputs.length; i++) {
-      const inp = inputs[i];
-      try {
-        const loginId = await generateNextLoginId(
-          this.cloudDataSource,
-          school.id,
-          schoolCode,
-          'student',
-          offset++,
-        );
-        const hashedPassword = await bcrypt.hash(inp.password, 10);
-        const saved = await userRepo.save(
-          userRepo.create({
-            email: inp.email,
-            first_name: inp.first_name,
-            last_name: inp.last_name,
-            password: hashedPassword,
-            school,
-            role,
-            universal_id: uuidv4(),
-            login_id: loginId,
-            sync_status: 'synced',
-          }),
-        );
-
-        if (inp.batch_id) {
-          await batchEnrollRepo.save(
-            batchEnrollRepo.create({
-              id: uuidv4(),
-              universal_id: uuidv4(),
-              user_id: saved.id,
-              batch_id: inp.batch_id,
-              school_id: school.id,
-              academic_year: inp.academic_year || '2026-2027',
-              status: 'active',
-              enrolled_at: new Date(),
-              sync_status: 'synced',
-            }),
-          );
-        }
-
-        created.push(saved);
-      } catch (err) {
-        failures.push({ index: i, email: inp.email, error: err.message });
-      }
-    }
-
-    return {
-      success: created,
-      failures,
-      totalAttempted: inputs.length,
-      successCount: created.length,
-      failureCount: failures.length,
-    };
   }
 }

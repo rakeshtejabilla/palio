@@ -30,6 +30,9 @@ import { CloudAPIService } from '../../common/services/cloud-api.service';
 export class SyncService {
   private readonly logger = new Logger(SyncService.name);
 
+  // One sync at a time: automatic and clicked syncs must not overlap
+  private queue: Promise<unknown> = Promise.resolve();
+
   constructor(
     @InjectRepository(SyncJob, 'local')
     private syncJobRepository: Repository<SyncJob>,
@@ -38,6 +41,12 @@ export class SyncService {
     @Inject('LOCAL_DATA_SOURCE')
     private localDataSource: DataSource,
   ) {}
+
+  private exclusive<T>(run: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(run);
+    this.queue = result.catch(() => undefined);
+    return result;
+  }
 
   private createCloudApiService(userToken?: string): CloudAPIService {
     const cloudServerUrl = process.env.CLOUD_SERVER_URL;
@@ -84,7 +93,9 @@ export class SyncService {
     await this.syncJobRepository.save(syncJob);
 
     // Execute sync asynchronously for all entities
-    this.executePullSync(syncJob, input, schoolId, userToken).catch((error) => {
+    this.exclusive(() =>
+      this.executePullSync(syncJob, input, schoolId, userToken),
+    ).catch((error) => {
       this.logger.error(`Pull sync failed: ${error.message}`, error.stack);
     });
 
@@ -121,7 +132,9 @@ export class SyncService {
     await this.syncJobRepository.save(syncJob);
 
     // Execute sync asynchronously for all entities
-    this.executePushSync(syncJob, input, schoolId, userToken).catch((error) => {
+    this.exclusive(() =>
+      this.executePushSync(syncJob, input, schoolId, userToken, true),
+    ).catch((error) => {
       this.logger.error(`Push sync failed: ${error.message}`, error.stack);
     });
 
@@ -237,15 +250,15 @@ export class SyncService {
       let totalBatches = 0;
       let processedBatches = 0;
       const allErrors: string[] = [];
+      const notices: string[] = [];
 
       // Auto-push any pending local changes before pulling from cloud
-      const prePushErrors = await this.pushPendingBeforePull(
+      let prePushErrors = await this.pushPendingBeforePull(
         syncJob,
         schoolId,
         input.batchSize || 100,
         userToken,
       );
-      allErrors.push(...prePushErrors);
 
       // Order entities based on dependencies for pull operations
       const orderedEntities = this.orderEntitiesForPull(input.entities);
@@ -294,6 +307,7 @@ export class SyncService {
             result.processedRecords / context.batchSize,
           );
           allErrors.push(...result.errors);
+          notices.push(...(result.notices ?? []));
 
           // Update progress after each entity
           const progressPercentage =
@@ -313,11 +327,22 @@ export class SyncService {
         }
       }
 
+      // Users who got a new login ID were refused above: send them now
+      if (notices.length) {
+        prePushErrors = await this.pushPendingBeforePull(
+          syncJob,
+          schoolId,
+          input.batchSize || 100,
+          userToken,
+        );
+      }
+      allErrors.unshift(...prePushErrors);
+
       // Update job as completed
       await this.syncJobRepository.update(syncJob.id, {
         status: SyncStatus.COMPLETED,
         completed_at: new Date(),
-        current_step: 'Completed',
+        current_step: ['Completed', ...notices].join('. '),
         cloud_to_local_total_records: totalRecords,
         cloud_to_local_processed_records: processedRecords,
         cloud_to_local_total_batches: totalBatches,
@@ -350,7 +375,8 @@ export class SyncService {
     syncJob: SyncJob,
     input: StartPullSyncInput,
     schoolId: string,
-    userToken?: string,
+    userToken: string | undefined,
+    analyse: boolean,
   ): Promise<void> {
     try {
       // Update job status to RUNNING
@@ -444,11 +470,25 @@ export class SyncService {
         }
       }
 
+      // Automatic pushes only store the answers; a click also analyses them
+      let step = 'Completed';
+      if (analyse) {
+        try {
+          const count =
+            await this.createCloudApiService(userToken).startAnalysis();
+          step = count
+            ? `Completed. ${count} answer(s) sent for analysis. Click Pull in a few minutes to see the result.`
+            : 'Completed. All answers are already analysed or being analysed.';
+        } catch (err) {
+          allErrors.push(`Analysis could not be started: ${err.message}`);
+        }
+      }
+
       // Update job as completed
       await this.syncJobRepository.update(syncJob.id, {
         status: SyncStatus.COMPLETED,
         completed_at: new Date(),
-        current_step: 'Completed',
+        current_step: step,
         total_records: totalRecords,
         total_batches: totalBatches,
         local_to_cloud_total_records: totalRecords,
@@ -458,6 +498,14 @@ export class SyncService {
         progress_percentage: 100,
         error_message: allErrors.length > 0 ? allErrors.join('; ') : null,
       });
+
+      try {
+        await this.createCloudApiService(userToken).reportPushFinished(
+          allErrors.length > 0 ? allErrors.join('; ').slice(0, 500) : undefined,
+        );
+      } catch (err) {
+        this.logger.warn(`Could not report the push: ${err.message}`);
+      }
 
       this.logger.log(
         `Push sync completed successfully: ${processedRecords}/${totalRecords} records`,
@@ -511,45 +559,58 @@ export class SyncService {
     });
     await this.syncJobRepository.save(syncJob);
 
-    await this.executePullSync(
-      syncJob,
-      { entities: allEntities, batchSize: 100 },
-      schoolId,
-      userToken,
+    await this.exclusive(() =>
+      this.executePullSync(
+        syncJob,
+        { entities: allEntities, batchSize: 100 },
+        schoolId,
+        userToken,
+      ),
     );
 
     return syncJob;
   }
 
   /**
-   * Run a Pull/Push that was requested on the cloud site and wait for the result
+   * Run a Pull/Push that nobody clicked here (requested on the cloud site, or
+   * automatic) and wait for the result
    */
-  async runCloudRequest(
+  async runAndWait(
     direction: SyncDirection,
     entities: SyncEntity[],
-    schoolId: string,
-    userId: string,
-    userRole: string,
-    userToken: string,
+    session: {
+      schoolId: string;
+      userId: string;
+      role: string;
+      token: string;
+    },
+    options: { step: string; from: 'cloud' | 'local'; analyse: boolean },
   ): Promise<SyncJob> {
+    const { schoolId, token } = session;
     const isPush = direction === SyncDirection.PUSH;
     const syncJob = await this.syncJobRepository.save(
       this.syncJobRepository.create({
         school_id: schoolId,
-        initiated_by_user_id: userId,
-        initiated_by_role: userRole,
-        initiated_from: 'cloud',
+        initiated_by_user_id: session.userId,
+        initiated_by_role: session.role,
+        initiated_from: options.from,
         direction: isPush ? SyncDirection.PUSH : SyncDirection.PULL,
         status: SyncStatus.PENDING,
-        current_step: 'Requested on the cloud site',
+        current_step: options.step,
       }),
     );
     const input = { entities, batchSize: 100 };
-    if (isPush) {
-      await this.executePushSync(syncJob, input, schoolId, userToken);
-    } else {
-      await this.executePullSync(syncJob, input, schoolId, userToken);
-    }
+    await this.exclusive(() =>
+      isPush
+        ? this.executePushSync(
+            syncJob,
+            input,
+            schoolId,
+            token,
+            options.analyse,
+          )
+        : this.executePullSync(syncJob, input, schoolId, token),
+    );
     return this.syncJobRepository.findOneByOrFail({ id: syncJob.id });
   }
 
@@ -627,6 +688,18 @@ export class SyncService {
       where: { school_id: schoolId },
       order: { created_at: 'DESC' },
     });
+  }
+
+  /** Login IDs that had to change in the last week */
+  async getRecentNotices(schoolId: string): Promise<string[]> {
+    const jobs = await this.syncJobRepository
+      .createQueryBuilder('job')
+      .where('job.school_id = :schoolId', { schoolId })
+      .andWhere(`job.current_step LIKE 'Completed. Login ID changed:%'`)
+      .andWhere(`job.completed_at > NOW() - INTERVAL '7 days'`)
+      .orderBy('job.created_at', 'DESC')
+      .getMany();
+    return jobs.map((job) => job.current_step!.replace('Completed. ', ''));
   }
 
   /**

@@ -1,13 +1,19 @@
+import { Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { SyncJob } from '../../../database/entities/local/sync-job.entity';
 import { SyncMetadata } from '../../../database/entities/local/sync-metadata.entity';
-import { CloudAPIService } from '../../../common/services/cloud-api.service';
+import {
+  CloudAPIService,
+  PulledEntity,
+  PulledRecord,
+} from '../../../common/services/cloud-api.service';
 
 export interface PullResult {
   totalRecords: number;
   processedRecords: number;
   failedRecords: number;
   errors: string[];
+  notices?: string[]; // what the admin should know, though nothing failed
 }
 
 export interface PushResult {
@@ -95,6 +101,30 @@ export abstract class BaseSyncStrategy {
       .update(this.context.syncMetadata.id, {
         last_cloud_pull_at: new Date(),
       });
+  }
+
+  /**
+   * Tell the cloud these records are stored here, so it stops sending them.
+   * Failed records are not acknowledged and come again with the next pull.
+   */
+  protected async acknowledgePull(
+    entity: PulledEntity,
+    records: PulledRecord[],
+  ): Promise<void> {
+    if (!records.length) return;
+    try {
+      for (let i = 0; i < records.length; i += 500) {
+        await this.context.cloudApiService.acknowledgePull(
+          entity,
+          records.slice(i, i + 500),
+        );
+      }
+    } catch (err) {
+      // Not fatal: the same records are simply pulled again next time
+      new Logger(BaseSyncStrategy.name).warn(
+        `Could not acknowledge ${entity}: ${err.message}`,
+      );
+    }
   }
 
   /**

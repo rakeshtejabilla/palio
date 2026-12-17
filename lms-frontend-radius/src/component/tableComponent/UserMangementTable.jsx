@@ -85,39 +85,44 @@ const style = {
 
 const columns = [
   {
-    width: 45,
+    width: 34,
+    label: "Login ID",
+    dataKey: "login_id",
+  },
+  {
+    width: 42,
     label: "Name",
     dataKey: "first_name",
   },
   {
-    width: 25,
+    width: 26,
     label: "Role",
     dataKey: "role",
   },
   {
-    width: 55,
+    width: 50,
     label: "Batch",
     dataKey: "batchEnrollments",
   },
   {
-    width: 55,
-    label: "Contact Details",
+    width: 58,
+    label: "Email",
+    dataKey: "email",
+  },
+  {
+    width: 44,
+    label: "Contact Number",
     dataKey: "phone_number",
   },
   {
-    width: 22,
+    width: 32,
     label: "Status",
     dataKey: "is_active",
   },
   {
-    width: 18,
+    width: 26,
     label: "Actions",
     dataKey: "",
-  },
-  {
-    width: 18,
-    label: "Delete",
-    dataKey: "delete",
   },
 ];
 
@@ -128,7 +133,17 @@ const VirtuosoTableComponents = {
   Table: (props) => (
     <Table
       {...props}
-      sx={{ borderCollapse: "separate", tableLayout: "fixed" }}
+      sx={{
+        borderCollapse: "separate",
+        tableLayout: "fixed",
+        // Long text wraps inside its column, so the table always fits the page
+        "& .MuiTableCell-root": {
+          px: "8px",
+          whiteSpace: "normal",
+          overflowWrap: "break-word",
+        },
+        "& .MuiTableCell-root:first-of-type": { pl: "16px" },
+      }}
     />
   ),
   TableHead: React.forwardRef((props, ref) => (
@@ -145,6 +160,7 @@ export default function UserMangementTable({
   setUserData,
   fetchDataByRole,
   selectedRole,
+  viewOnly = false,
 }) {
   const currentUser = getCurrentUser();
 
@@ -480,7 +496,7 @@ export default function UserMangementTable({
           <TableCell
             key={column.dataKey}
             variant="head"
-            align={["Actions", "Delete"].includes(column.label) ? "center" : "left"}
+            align={["Status", "Actions"].includes(column.label) ? "center" : "left"}
             style={{ width: column.width }}
             sx={{
               backgroundColor: "#ECECEC",
@@ -571,6 +587,7 @@ export default function UserMangementTable({
                             padding="4px"
                           >
                             <Button
+                              disabled={viewOnly}
                               onClick={() => handleOpen(row, popupState)}
                               sx={{
                                 width: "130px",
@@ -605,6 +622,7 @@ export default function UserMangementTable({
                             </Button>
                             <Divider></Divider>
                             <Button
+                              disabled={viewOnly}
                               onClick={
                                 () => handleAssignSubject(row, popupState)
                                 // console.log(row)
@@ -642,6 +660,7 @@ export default function UserMangementTable({
                             </Button>
                             <Divider></Divider>
                             {/* <Button
+                              disabled={viewOnly}
                               onClick={() =>
                                 handleAssignSubject(row, popupState)
                               }
@@ -670,6 +689,7 @@ export default function UserMangementTable({
                             </Button> */}
                             {row.is_active ? (
                               <Button
+                                disabled={viewOnly}
                                 onClick={() =>
                                   handleInactiveBtn(row, popupState)
                                 }
@@ -706,6 +726,7 @@ export default function UserMangementTable({
                               </Button>
                             ) : (
                               <Button
+                                disabled={viewOnly}
                                 onClick={() =>
                                   handleActiveBtn(row, popupState)
                                 }
@@ -743,6 +764,7 @@ export default function UserMangementTable({
                             )}
                             <Divider></Divider>
                             <Button
+                              disabled={viewOnly}
                               onClick={() => handleOpenReset(row, popupState)}
                               sx={{
                                 cursor: "pointer",
@@ -778,6 +800,7 @@ export default function UserMangementTable({
                             </Button>
                             <Divider></Divider>
                             <Button
+                              disabled={viewOnly}
                               onClick={() => handleOpenDeleteDialog(row, popupState)}
                               sx={{
                                 cursor: "pointer",
@@ -840,7 +863,9 @@ export default function UserMangementTable({
                     backgroundColor: "#4a90e2",
                     borderRadius: "4px",
                     paddingY: "3px",
-                    width: "100px",
+                    width: "100%",
+                    maxWidth: "100px",
+                    marginX: "auto",
                   }}
                   color="#fff"
                 >
@@ -854,7 +879,9 @@ export default function UserMangementTable({
                     backgroundColor: "#aaa",
                     borderRadius: "4px",
                     paddingY: "3px",
-                    width: "100px",
+                    width: "100%",
+                    maxWidth: "100px",
+                    marginX: "auto",
                   }}
                   color="#fff"
                 >
@@ -891,23 +918,6 @@ export default function UserMangementTable({
                 )}
               </Box>
             </TableCell>
-          ) : column.dataKey === "delete" ? (
-            <TableCell
-              key={column.dataKey}
-              align={"center"}
-            >
-              <IconButton
-                size="small"
-                onClick={() => handleOpenDeleteDialog(row)}
-                sx={{
-                  color: "#d32f2f",
-                  "&:hover": { backgroundColor: "rgba(211, 47, 47, 0.08)" },
-                }}
-                title={`Delete ${row.role?.name?.toLowerCase() === "teacher" ? "Teacher" : "Student"}`}
-              >
-                <DeleteOutlineIcon fontSize="small" />
-              </IconButton>
-            </TableCell>
           ) : (
             <TableCell
               className="wrapTextInBox"
@@ -921,14 +931,21 @@ export default function UserMangementTable({
                   {row[column.dataKey]} {row.last_name}
                 </Typography>
               ) : (
-                <Box sx={{ display: "flex", flexDirection: "column" }}>
-                  {/* <Typography fontSize="15px" fontWeight="500">
-                    +91 {row[column.dataKey]}
-                  </Typography> */}
-                  <Typography fontSize="14px" fontWeight="400">
-                    {row.email}
-                  </Typography>
-                </Box>
+                <Typography
+                  fontSize="14px"
+                  fontWeight="500"
+                  sx={
+                    column.dataKey === "email"
+                      ? { whiteSpace: "normal", overflowWrap: "anywhere" }
+                      : undefined
+                  }
+                >
+                  {column.dataKey !== "phone_number"
+                    ? row[column.dataKey] || "—"
+                    : row.phone_number
+                      ? `+91 ${row.phone_number}`
+                      : "—"}
+                </Typography>
               )}
             </TableCell>
           )

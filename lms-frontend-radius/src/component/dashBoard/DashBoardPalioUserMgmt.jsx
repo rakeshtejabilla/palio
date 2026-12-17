@@ -19,6 +19,8 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import SearchIcon from "@mui/icons-material/Search";
 import PalioUserMgmntTable from "../tableComponent/PalioUserMgmntTable";
+import ViewOnlyInfo from "../cloudComponents/ViewOnlyInfo";
+import { useSchoolStatus } from "../../hooks/useSchoolStatus";
 // import UserMangementTable from "../tableComponent/UserMangementTable";
 import {
   createUser,
@@ -40,6 +42,7 @@ const style = {
 };
 
 const DashBoardPalioUserMgmnt = () => {
+  const { viewOnly, showViewOnlyInfo } = useSchoolStatus();
   const [selectedTab, setSelectedTabItem] = useState("Student");
   const [userData, setUserData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -341,8 +344,9 @@ const DashBoardPalioUserMgmnt = () => {
         return (
           user.first_name.toLowerCase().includes(query.toLowerCase()) ||
           user.last_name.toLowerCase().includes(query.toLowerCase()) ||
-          user.email.toLowerCase().includes(query.toLowerCase())
-          // || user.phone_number.includes(query)
+          user.email.toLowerCase().includes(query.toLowerCase()) ||
+          user.login_id?.toLowerCase().includes(query.toLowerCase()) ||
+          user.phone_number?.includes(query)
         );
       });
 
@@ -374,6 +378,7 @@ const DashBoardPalioUserMgmnt = () => {
           </Button>
         </div> */}
       </Box>
+      {showViewOnlyInfo && <ViewOnlyInfo />}
       <div className={styled.dashboard_filter_container}>
         <div className={styled.dashboard_filter_group}>
           {/* {["Student"].map((tab) => (
@@ -419,7 +424,7 @@ const DashBoardPalioUserMgmnt = () => {
         <div className={styled.search_container_field}>
           <TextField
             type="text"
-            placeholder="Search User with First or Last Name, Email or Number"
+            placeholder="Search User with Name, Login ID, Email or Number"
             autoComplete="off"
             sx={{ width: "100%" }}
             onChange={(e) => handleSearch(e.target.value)}
@@ -457,6 +462,7 @@ const DashBoardPalioUserMgmnt = () => {
           setUserData={setUserData}
           fetchDataByRole={fetchUsersByRole}
           selectedRole="Student"
+          viewOnly={viewOnly}
         />
       )}
       <Modal

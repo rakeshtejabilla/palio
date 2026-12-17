@@ -26,8 +26,11 @@ import {
   getAllBatchesApi,
 } from "../../service/services/palioManagementApi";
 import EnrollmentDialog from "./EnrollmentDialog";
+import ViewOnlyInfo from "../../component/cloudComponents/ViewOnlyInfo";
+import { useSchoolStatus } from "../../hooks/useSchoolStatus";
 
 const BatchesViewPage = () => {
+  const { viewOnly, showViewOnlyInfo } = useSchoolStatus();
   // State for batches data
   const [batches, setBatches] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -197,11 +200,13 @@ const BatchesViewPage = () => {
           variant="contained"
           startIcon={<AddIcon />}
           onClick={handleOpenBatchDialog}
+          disabled={viewOnly}
           sx={{ borderRadius: 2 }}
         >
           New Batch
         </Button>
       </Box>
+      {showViewOnlyInfo && <ViewOnlyInfo />}
 
       {loading && !batches.length ? (
         <Box sx={{ display: "flex", justifyContent: "center", mt: 4 }}>
@@ -370,7 +375,7 @@ const BatchesViewPage = () => {
         transformOrigin={{ horizontal: 'right', vertical: 'top' }}
         anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
       >
-        <MenuItem onClick={handleEnrollStudents}>
+        <MenuItem onClick={handleEnrollStudents} disabled={viewOnly}>
           <PersonAddIcon sx={{ mr: 1 }} />
           Enroll Students to Batch
         </MenuItem>
