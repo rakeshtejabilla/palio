@@ -116,6 +116,9 @@ const columns = [
   },
 ];
 
+// The teacher's list holds only students, so it shows their class instead
+const classColumn = { width: 34, label: "Class", dataKey: "class_names" };
+
 const VirtuosoTableComponents = {
   Scroller: React.forwardRef((props, ref) => (
     <TableContainer component={Paper} {...props} ref={ref} />
@@ -151,7 +154,11 @@ export default function PalioUserMgmntTable({
   fetchDataByRole,
   selectedRole,
   viewOnly = false,
+  showClasses = false,
 }) {
+  const tableColumns = showClasses
+    ? columns.map((column) => (column.dataKey === "role" ? classColumn : column))
+    : columns;
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [openAssignCourse, setOpenAssignCourse] = useState(false);
@@ -721,8 +728,8 @@ export default function PalioUserMgmntTable({
   function fixedHeaderContent() {
     // Filter out Batch Enrollments column for teachers
     const filteredColumns = selectedRole === "Teacher" 
-      ? columns.filter(column => column.dataKey !== "batchEnrollments")
-      : columns;
+      ? tableColumns.filter(column => column.dataKey !== "batchEnrollments")
+      : tableColumns;
 
     return (
       <TableRow>
@@ -769,8 +776,8 @@ export default function PalioUserMgmntTable({
   function rowContent(_index, row) {
     // Filter out Batch Enrollments column for teachers
     const filteredColumns = selectedRole === "Teacher" 
-      ? columns.filter(column => column.dataKey !== "batchEnrollments")
-      : columns;
+      ? tableColumns.filter(column => column.dataKey !== "batchEnrollments")
+      : tableColumns;
 
     return (
       <React.Fragment>
