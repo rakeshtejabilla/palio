@@ -239,8 +239,16 @@ const EnrollmentDialog = ({
           onShowMessage(`Created ${successCount} students. ${failureCount} failed - review errors below.`, "warning");
         } else if (failureCount > 0) {
           // Complete failure - show error and keep dialog open
-          onShowMessage(`Failed to create ${failureCount} students - review errors below and retry.`, "error");
+          onShowMessage(`Failed to add ${failureCount} students - the reason is shown under each one.`, "error");
         }
+      } else {
+        // The whole request was refused, so there is no reason per student
+        const error = response.errors?.[0];
+        const reason = error?.extensions?.originalError?.message || error?.message;
+        onShowMessage(
+          [].concat(reason || "Failed to create students").join(", "),
+          "error"
+        );
       }
     } catch (error) {
       const errorMessage = error.response?.data?.message || error.message || "Failed to create students";

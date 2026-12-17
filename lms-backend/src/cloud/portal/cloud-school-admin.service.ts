@@ -134,38 +134,53 @@ export class CloudSchoolAdminService {
   ): Promise<CreateStudentsResult> {
     await this.portal.assertCloudMode(authUser.school_id);
 
-    const failed = (index: number, error: string): CreateStudentsResult => ({
+    const failures: CreateStudentsResult['failures'] = [];
+    const fail = (index: number, error: string) =>
+      failures.push({ index, email: inputs[index].email, error });
+    const failed = (): CreateStudentsResult => ({
       success: [],
-      failures: [{ index, email: inputs[index]?.email, error }],
+      failures,
       totalAttempted: inputs.length,
       successCount: 0,
-      failureCount: inputs.length,
+      failureCount: failures.length,
     });
 
     for (let i = 0; i < inputs.length; i++) {
       const year = inputs[i].academic_year;
       const [start, end] = year.split('-').map(Number);
       if (!/^\d{4}-\d{4}$/.test(year) || end !== start + 1) {
-        return failed(
+        fail(
           i,
           'academic_year must be in format YYYY-YYYY (e.g., "2024-2025")',
         );
       }
     }
+    if (failures.length) return failed();
     for (const batchId of new Set(inputs.map((i) => i.batch_id))) {
       await this.getBatch(batchId, authUser);
     }
 
     const ids: string[] = [];
-    let index = 0;
     try {
       await this.cloudDataSource.transaction(async (em) => {
-        for (; index < inputs.length; index++) {
-          ids.push(await this.createStudent(em, inputs[index], authUser));
+        for (let i = 0; i < inputs.length; i++) {
+          try {
+            // Savepoint per student, so the rest can still be checked after a failure
+            ids.push(
+              await em.transaction((sp) =>
+                this.createStudent(sp, inputs[i], authUser),
+              ),
+            );
+          } catch (err) {
+            fail(i, err.message);
+          }
         }
+        // All or nothing: one failure rolls back the whole list
+        if (failures.length) throw new BadRequestException('Students failed');
       });
     } catch (err) {
-      return failed(index, err.message);
+      if (!failures.length) throw err;
+      return failed();
     }
 
     const success = await this.portal.listUsers(
