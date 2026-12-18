@@ -37,6 +37,10 @@ import {
 } from "../../service/services/palioManagementApi";
 import { getAllSubjectsApi } from "../../service/services/localSubjectsPalioManagementApi";
 
+/** Batch places the student is in now; promoted (completed) ones are history */
+const currentEnrollments = (user) =>
+  (user?.batchEnrollments || []).filter((be) => !be.status || be.status === "active");
+
 const style = {
   position: "absolute",
   top: "50%",
@@ -510,10 +514,10 @@ const DashBoardUserMgmnt = () => {
       });
       setAvailableBatches(Array.from(batchMap.values()));
 
-      // Collect unique academic years
+      // Collect unique academic years (current places only)
       const years = new Set();
       studentUsers.forEach((u) => {
-        u.batchEnrollments?.forEach((be) => {
+        currentEnrollments(u).forEach((be) => {
           if (be.academic_year) {
             if (
               selectedBatchFilter === "all" ||
@@ -538,20 +542,17 @@ const DashBoardUserMgmnt = () => {
     );
 
     if (selectedTab === "Student") {
-      if (selectedBatchFilter !== "all") {
+      // Batch and year must match the same current place, so promoted
+      // students no longer show under their old batch
+      if (selectedBatchFilter !== "all" || selectedAcademicYearFilter !== "all") {
         result = result.filter((student) =>
-          student.batchEnrollments?.some(
+          currentEnrollments(student).some(
             (be) =>
-              be.batch?.id === selectedBatchFilter ||
-              be.batch?.name === selectedBatchFilter
-          )
-        );
-      }
-
-      if (selectedAcademicYearFilter !== "all") {
-        result = result.filter((student) =>
-          student.batchEnrollments?.some(
-            (be) => be.academic_year === selectedAcademicYearFilter
+              (selectedBatchFilter === "all" ||
+                be.batch?.id === selectedBatchFilter ||
+                be.batch?.name === selectedBatchFilter) &&
+              (selectedAcademicYearFilter === "all" ||
+                be.academic_year === selectedAcademicYearFilter)
           )
         );
       }

@@ -33,9 +33,13 @@ import { LocalUsersResponse } from '../../local/user/dto/local-users-response.dt
 import { UpdateUserDto } from '../../local/user/dto/update-user.input';
 import { CloudPortalService } from './cloud-portal.service';
 import {
+  BATCH_CONTENT_SQL,
   checkPromoteInput,
+  noClassMessage,
+  pickSelected,
   PromoteBatchInput,
   PromoteBatchResult,
+  PromoteContentPath,
 } from '../../local/batch/types/promote-batch.type';
 
 export type ContentLevel =
@@ -495,6 +499,47 @@ export class CloudSchoolAdminService {
     return true;
   }
 
+  /** Makes a student's classes and subjects exactly the given ones (results stay) */
+  async assignStudentCurriculum(
+    userId: string,
+    classIds: number[],
+    subjectIds: number[],
+    authUser: AuthenticatedUser,
+  ): Promise<boolean> {
+    await this.portal.assertCloudMode(authUser.school_id);
+    const student = await this.getSchoolUser(userId, authUser);
+    if (student.role.name !== 'student') {
+      throw new BadRequestException('User must be a student');
+    }
+    for (const id of subjectIds) {
+      const path = await this.resolvePath('subject', id, authUser.school_id);
+      if (!classIds.includes(path.class_id)) {
+        throw new BadRequestException('Each subject must belong to one of the chosen classes.');
+      }
+    }
+    await this.cloudDataSource.transaction(async (em) => {
+      const current = await em.find(UserClassEnrollment, {
+        where: { user_id: userId, is_current: true },
+      });
+      const isKept = (e: UserClassEnrollment) =>
+        classIds.includes(e.class_id) &&
+        (!e.subject_id || subjectIds.includes(e.subject_id));
+      await this.endEnrollments(em, current.filter((e) => !isKept(e)));
+      const kept = current.filter(isKept);
+      for (const id of classIds) {
+        if (!kept.some((e) => e.class_id === id && !e.subject_id)) {
+          await this.enroll(em, student, 'class', id, authUser);
+        }
+      }
+      for (const id of subjectIds) {
+        if (!kept.some((e) => e.subject_id === id)) {
+          await this.enrollWithContents(em, [student], 'subject', id, authUser);
+        }
+      }
+    });
+    return true;
+  }
+
   private async getSchoolTeacher(
     userId: string,
     authUser: AuthenticatedUser,
@@ -766,8 +811,16 @@ export class CloudSchoolAdminService {
       throw new BadRequestException(err.message);
     }
     const from = await this.getBatch(input.from_batch_id, authUser);
-    const classPath = await this.resolvePath('class', input.class_id, authUser.school_id);
-    const students = await this.getActiveStudents(from.id, input.from_academic_year);
+    const classPath = input.class_id
+      ? await this.resolvePath('class', input.class_id, authUser.school_id)
+      : null;
+    const all = await this.getActiveStudents(from.id, input.from_academic_year);
+    let students: User[];
+    try {
+      students = pickSelected(all, (s) => s.id, input.user_ids);
+    } catch (err) {
+      throw new BadRequestException(err.message);
+    }
     if (!students.length) {
       throw new BadRequestException(
         `No active students in '${from.name}' for ${input.from_academic_year}.`,
@@ -796,6 +849,18 @@ export class CloudSchoolAdminService {
           where: { id: input.to_batch_id, school_id: authUser.school_id },
         });
         if (!to) throw new NotFoundException('New batch not found.');
+      }
+
+      // What the students already in the target batch and year study
+      const shared: PromoteContentPath[] = newName
+        ? []
+        : await em.query(BATCH_CONTENT_SQL, [to.id, input.to_academic_year, userIds]);
+      const paths: ContentPath[] = shared.map((p) => ({ ...p }));
+      if (classPath && !paths.some((p) => p.class_id === classPath.class_id)) {
+        paths.unshift(classPath);
+      }
+      if (!paths.length) {
+        throw new BadRequestException(noClassMessage(newName, to.name, input.to_academic_year));
       }
 
       const already = new Set(
@@ -831,21 +896,29 @@ export class CloudSchoolAdminService {
         }));
       if (rows.length) await em.insert(UserBatchEnrollment, rows);
 
+      // Classes: end the old ones (results stay), keep the new year's ones
       if (input.end_old_classes) {
+        const keep = [...new Set(paths.map((p) => p.class_id))];
         await em.update(
           UserClassEnrollment,
-          { user_id: In(userIds), is_current: true, class_id: Not(classPath.class_id) },
+          {
+            user_id: In(userIds),
+            is_current: true,
+            ...(keep.length ? { class_id: Not(In(keep)) } : {}),
+          },
           { is_current: false, end_date: now, sync_status: 'pending', updated_at: now },
         );
       }
       for (const s of students) {
-        await this.addPaths(em, s, authUser.school_id, [classPath]);
+        await this.addPaths(em, s, authUser.school_id, paths);
       }
       return {
         batch_id: to.id,
         batch_name: to.name,
         moved: rows.length,
         already_there: already.size,
+        content_copied: shared.length,
+        left_behind: all.length - students.length,
       };
     });
   }
@@ -883,12 +956,14 @@ export class CloudSchoolAdminService {
             ? { academic_year: In(academicYears) }
             : {}),
         },
-        relations: ['user'],
+        relations: ['user', 'user.role'],
         order: { created_at: 'DESC' },
       });
     return enrollments.map((e) => ({
       userId: e.user?.id || '',
       email: e.user?.email || '',
+      loginId: e.user?.login_id || null,
+      role: e.user?.role?.name || null,
       firstName: e.user?.first_name || '',
       lastName: e.user?.last_name || '',
       enrollmentId: e.id,

@@ -329,6 +329,16 @@ export const assignTeacherCurriculumQuery = (userId, classIds = [], subjectIds =
   `;
 };
 
+export const assignStudentCurriculumQuery = (userId, classIds = [], subjectIds = []) => `
+    mutation {
+      assignStudentCurriculum(
+        user_id: "${userId}"
+        class_ids: [${classIds.join(',')}]
+        subject_ids: [${subjectIds.join(',')}]
+      )
+    }
+  `;
+
 export const getUserEnrollmentsQuery = (userId) => {
   return `
     query {

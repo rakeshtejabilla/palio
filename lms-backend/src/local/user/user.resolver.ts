@@ -64,6 +64,18 @@ export class UserResolver {
   @Mutation(() => Boolean)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('admin')
+  async assignStudentCurriculum(
+    @Args('user_id') user_id: string,
+    @Args('class_ids', { type: () => [Int] }) class_ids: number[],
+    @Args('subject_ids', { type: () => [Int] }) subject_ids: number[],
+    @Context('req') req: { user: AuthenticatedUser },
+  ): Promise<boolean> {
+    return this.service.assignStudentCurriculum(user_id, class_ids, subject_ids, req.user);
+  }
+
+  @Mutation(() => Boolean)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin')
   async assignTeacherCurriculum(
     @Args('user_id') user_id: string,
     @Args('class_ids', { type: () => [Int] }) class_ids: number[],

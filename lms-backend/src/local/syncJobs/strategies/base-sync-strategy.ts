@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, Raw } from 'typeorm';
 import { SyncJob } from '../../../database/entities/local/sync-job.entity';
 import { SyncMetadata } from '../../../database/entities/local/sync-metadata.entity';
 import {
@@ -7,6 +7,24 @@ import {
   PulledEntity,
   PulledRecord,
 } from '../../../common/services/cloud-api.service';
+
+/**
+ * Where-clause for marking a pushed row as synced: only if it was not
+ * changed after it was read for the push. Otherwise a change made while the
+ * push was running (for example a promotion during an automatic push) would
+ * be marked synced and never reach the cloud. The 1 ms margin covers the
+ * microseconds Postgres keeps but JavaScript dates drop.
+ */
+export function sentVersion(id: string, updatedAt?: Date | null) {
+  if (!updatedAt) return { id };
+  return {
+    id,
+    updated_at: Raw(
+      (col) => `(${col} IS NULL OR ${col} < :sentAt::timestamp + interval '1 millisecond')`,
+      { sentAt: updatedAt },
+    ),
+  };
+}
 
 export interface PullResult {
   totalRecords: number;

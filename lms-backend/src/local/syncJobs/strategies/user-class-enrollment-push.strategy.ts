@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { BaseSyncStrategy, PushResult, PullResult } from './base-sync-strategy';
+import { BaseSyncStrategy, PushResult, PullResult, sentVersion } from './base-sync-strategy';
 import { LocalUserClassEnrollment } from '../../../database/entities/local/user-class-enrollment.entity';
 import { User as LocalUser } from '../../../database/entities/local/user.entity';
 
@@ -135,7 +135,7 @@ export class UserClassEnrollmentPushStrategy extends BaseSyncStrategy {
         for (const item of slice) {
           if (!failedIds.has(item.entity.id)) {
             await localEnrollmentRepo.update(
-              { id: item.entity.id },
+              sentVersion(item.entity.id, item.entity.updated_at),
               { sync_status: 'synced', updated_at: () => 'updated_at' },
             );
           }

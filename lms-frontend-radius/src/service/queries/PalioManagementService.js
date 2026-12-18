@@ -173,9 +173,10 @@ export const promoteBatchQuery = (input) => `
       from_academic_year: ${JSON.stringify(input.from_academic_year)}
       ${input.to_batch_id ? `to_batch_id: ${JSON.stringify(input.to_batch_id)}` : `to_batch_name: ${JSON.stringify(input.to_batch_name)}`}
       to_academic_year: ${JSON.stringify(input.to_academic_year)}
-      class_id: ${Number(input.class_id)}
+      ${input.class_id ? `class_id: ${Number(input.class_id)}` : ""}
+      ${input.user_ids?.length ? `user_ids: ${JSON.stringify(input.user_ids)}` : ""}
       end_old_classes: ${input.end_old_classes ? "true" : "false"}
-    }) { batch_id batch_name moved already_there }
+    }) { batch_id batch_name moved already_there content_copied left_behind }
   }
 `;
 
@@ -216,6 +217,8 @@ export const getBatchUsersQuery = (batchId, academicYears = null) => {
       getBatchUsers(batchId: "${batchId}"${academicYearsFilter ? `, ${academicYearsFilter}` : ''}) {
         userId
         email
+        loginId
+        role
         firstName
         lastName
         enrollmentId

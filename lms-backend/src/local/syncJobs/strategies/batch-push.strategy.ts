@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { BaseSyncStrategy, PushResult, PullResult } from './base-sync-strategy';
+import { BaseSyncStrategy, PushResult, PullResult, sentVersion } from './base-sync-strategy';
 import { Batch as LocalBatch } from '../../../database/entities/local/batch.entity';
 
 export class BatchPushStrategy extends BaseSyncStrategy {
@@ -93,7 +93,7 @@ export class BatchPushStrategy extends BaseSyncStrategy {
 
         for (const b of batchSlice) {
           if (!failedIds.has(b.universal_id)) {
-            await localBatchRepo.update({ id: b.id }, {
+            await localBatchRepo.update(sentVersion(b.id, b.updated_at), {
               sync_status: 'synced',
               updated_at: () => 'updated_at',
             });

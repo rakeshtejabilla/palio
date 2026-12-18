@@ -60,6 +60,10 @@ import { roleLocalUsersApi } from "../../service/services/localUserApi";
 // import { updateUserPasswordApi } from "../../service/services/userManagmentApi";
 import AssignSubjectDialog from "../dashBoard/assignDialogs/AssignSubjectDialog";
 
+/** Only the batch the student is in now; promoted (completed) places are history */
+const currentBatches = (row) =>
+  (row?.batchEnrollments || []).filter((be) => !be.status || be.status === "active");
+
 const style = {
   position: "absolute",
   top: "50%",
@@ -1088,8 +1092,8 @@ export default function PalioUserMgmntTable({
               style={{ fontWeight: "500" }}
             >
               <Box sx={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                {row.batchEnrollments && row.batchEnrollments.length > 0 ? (
-                  row.batchEnrollments.map((enrollment, index) => (
+                {currentBatches(row).length > 0 ? (
+                  currentBatches(row).map((enrollment, index) => (
                     <Typography
                       key={index}
                       fontSize="13px"

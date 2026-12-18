@@ -8,6 +8,13 @@ export class BatchUserType {
   @Field()
   email: string;
 
+  @Field({ nullable: true })
+  loginId?: string;
+
+  /** student / teacher / admin */
+  @Field({ nullable: true })
+  role?: string;
+
   @Field()
   firstName: string;
 

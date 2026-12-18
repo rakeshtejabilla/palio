@@ -413,7 +413,9 @@ export class CloudPortalService {
       .createQueryBuilder('ube')
       .leftJoinAndSelect('ube.batch', 'batch')
       .where('ube.school_id = :schoolId', { schoolId })
-      .andWhere('ube.deleted_at IS NULL');
+      .andWhere('ube.deleted_at IS NULL')
+      // Only years that still have active members
+      .andWhere(`ube.status = 'active'`);
 
     if (batchIds && batchIds.length > 0) {
       qb.andWhere('ube.batch_id IN (:...batchIds)', { batchIds });
@@ -449,6 +451,7 @@ export class CloudPortalService {
       .where('ube.batch_id = :batchId', { batchId })
       .andWhere('ube.school_id = :schoolId', { schoolId })
       .andWhere('ube.deleted_at IS NULL')
+      .andWhere(`ube.status = 'active'`)
       .getRawMany();
 
     return rows.map((r) => r.academic_year).filter(Boolean);

@@ -141,6 +141,19 @@ export class CloudSchoolAdminResolver {
     return this.service.deleteUser(userId, req.user);
   }
 
+  @Mutation(() => Boolean, { name: 'assignStudentCurriculum' })
+  @NetworkAccess(NetworkMode.ONLINE)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin')
+  async assignStudentCurriculum(
+    @Args('user_id') userId: string,
+    @Args('class_ids', { type: () => [Int] }) classIds: number[],
+    @Args('subject_ids', { type: () => [Int] }) subjectIds: number[],
+    @Context('req') req: RequestWithUser,
+  ): Promise<boolean> {
+    return this.service.assignStudentCurriculum(userId, classIds, subjectIds, req.user);
+  }
+
   @Mutation(() => Boolean, { name: 'assignTeacherCurriculum' })
   @NetworkAccess(NetworkMode.ONLINE)
   @UseGuards(JwtAuthGuard, RolesGuard)

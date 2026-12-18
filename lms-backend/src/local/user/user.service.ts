@@ -965,6 +965,77 @@ export class UserService implements OnModuleInit {
     return true;
   }
 
+  /**
+   * Makes a student's current classes and subjects exactly the given ones.
+   * Removed ones are ended (not deleted) so the change syncs and the
+   * student's answers and results stay.
+   */
+  async assignStudentCurriculum(
+    user_id: string,
+    class_ids: number[],
+    subject_ids: number[],
+    authUser: AuthenticatedUser,
+  ): Promise<boolean> {
+    if (authUser.role !== 'admin') {
+      throw new UnauthorizedException('Only admins can change a student\'s classes and subjects');
+    }
+    const user = await this.userRepo.findOne({
+      where: { id: user_id, school: { id: authUser.school_id } },
+      relations: ['role'],
+    });
+    if (!user || user.role.name !== 'student') {
+      throw new NotFoundException('Student not found in your school');
+    }
+    const classIds = [...new Set(class_ids.map(Number))];
+    const subjectIds = [...new Set(subject_ids.map(Number))];
+    const subjects: { subject_id: number; class_id: number }[] = subjectIds.length
+      ? await this.dataSource.query(
+          `SELECT subject_id, class_id FROM subjects WHERE subject_id = ANY($1)`,
+          [subjectIds],
+        )
+      : [];
+    const wrong = subjects.filter((s) => !classIds.includes(Number(s.class_id)));
+    if (subjects.length !== subjectIds.length || wrong.length) {
+      throw new BadRequestException('Each subject must belong to one of the chosen classes.');
+    }
+
+    // End what is no longer wanted (whole class, or a subject and its topics)
+    await this.dataSource.query(
+      `UPDATE user_class_enrollment
+       SET is_current = false, end_date = now(), sync_status = 'pending', updated_at = now()
+       WHERE user_id = $1 AND is_current = true AND deleted_at IS NULL
+         AND (NOT (class_id = ANY($2::int[]))
+              OR (subject_id IS NOT NULL AND NOT (subject_id = ANY($3::int[]))))`,
+      [user_id, classIds, subjectIds],
+    );
+
+    const current: { class_id: number; subject_id: number | null }[] = await this.dataSource.query(
+      `SELECT DISTINCT class_id, subject_id FROM user_class_enrollment
+       WHERE user_id = $1 AND is_current = true AND deleted_at IS NULL`,
+      [user_id],
+    );
+    const classesToAdd = classIds.filter(
+      (c) => !current.some((r) => Number(r.class_id) === c && r.subject_id == null),
+    );
+    if (classesToAdd.length) {
+      const res = await this.classesService.assignClassesToUser(user_id, classesToAdd, authUser);
+      if (res.failures?.length) {
+        throw new BadRequestException(res.failures.map((f) => f.error).join('; '));
+      }
+    }
+    for (const s of subjects) {
+      if (current.some((r) => Number(r.subject_id) === Number(s.subject_id))) continue;
+      await this.subjectsService.assignSubjectToUser(user_id, Number(s.subject_id), authUser);
+      await this.subjectsService.assignAllSubjectContentsToStudent(
+        user_id,
+        Number(s.subject_id),
+        Number(s.class_id),
+        authUser,
+      );
+    }
+    return true;
+  }
+
   async updateUser(
     user_id: string,
     dto: UpdateUserDto,

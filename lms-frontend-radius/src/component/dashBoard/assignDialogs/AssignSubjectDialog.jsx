@@ -30,6 +30,7 @@ import {
 import {
   getUserEnrollmentsApi,
   assignTeacherCurriculumApi,
+  assignStudentCurriculumApi,
 } from "../../../service/services/localUserApi";
 
 const style = {
@@ -100,7 +101,8 @@ const AssignSubjectDialog = ({
       const userRole = (user.role?.name || user.role || "").toUpperCase();
       setRole(userRole);
 
-      if (userRole === "TEACHER") {
+      // Teachers and students: show and edit their current classes and subjects
+      if (userRole === "TEACHER" || userRole === "STUDENT") {
         loadTeacherData(targetId);
       } else {
         loadStudentData(targetId);
@@ -207,14 +209,11 @@ const AssignSubjectDialog = ({
   const handleAssignSubmit = async () => {
     setLoading(true);
     try {
-      if (role === "TEACHER") {
-        const res = await assignTeacherCurriculumApi(
-          userId,
-          selectedClassIds,
-          selectedSubjectIds
-        );
+      if (isCurriculum) {
+        const save = role === "TEACHER" ? assignTeacherCurriculumApi : assignStudentCurriculumApi;
+        const res = await save(userId, selectedClassIds, selectedSubjectIds);
 
-        if (res?.data?.assignTeacherCurriculum === true) {
+        if (res?.data?.assignTeacherCurriculum === true || res?.data?.assignStudentCurriculum === true) {
           setToast({
             open: true,
             message: `${firstName} ${lastName}'s classes and subjects updated successfully!`,
@@ -273,6 +272,8 @@ const AssignSubjectDialog = ({
     onClose();
   };
 
+  const isCurriculum = role === "TEACHER" || role === "STUDENT";
+
   const availableTeacherSubjects = allSubjects.filter((s) =>
     selectedClassIds.includes(Number(s.class_id))
   );
@@ -291,7 +292,7 @@ const AssignSubjectDialog = ({
             variant="h6"
             component="h2"
           >
-            {role === "TEACHER" ? "Assign Classes & Subjects" : "Assign Subject"}
+            {isCurriculum ? "Assign Classes & Subjects" : "Assign Subject"}
           </Typography>
 
           {loading && !allClasses.length ? (
@@ -328,7 +329,7 @@ const AssignSubjectDialog = ({
                 size="small"
               />
 
-              {role === "TEACHER" ? (
+              {isCurriculum ? (
                 <>
                   {/* Teacher Class Selection */}
                   <FormControl fullWidth size="small">

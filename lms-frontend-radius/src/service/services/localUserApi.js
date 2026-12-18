@@ -10,6 +10,7 @@ import {
   getStudentsWithEnrollmentsInfoQuery,
   getLocalStudentAnalysisQuery,
   assignTeacherCurriculumQuery,
+  assignStudentCurriculumQuery,
   getUserEnrollmentsQuery,
 } from "../queries/localUserQuery";
 
@@ -178,6 +179,13 @@ export const getLocalStudentAnalysisAPI = async (userId) => {
 export const assignTeacherCurriculumApi = async (userId, classIds = [], subjectIds = []) => {
   const { data } = await axiosInstance.post("/", {
     query: assignTeacherCurriculumQuery(userId, classIds, subjectIds),
+  });
+  return data;
+};
+
+export const assignStudentCurriculumApi = async (userId, classIds = [], subjectIds = []) => {
+  const { data } = await axiosInstance.post("/", {
+    query: assignStudentCurriculumQuery(userId, classIds, subjectIds),
   });
   return data;
 };
