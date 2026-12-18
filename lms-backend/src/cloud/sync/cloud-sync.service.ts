@@ -343,6 +343,7 @@ export class CloudSyncService {
       return {
         id: cs.id,
         name: cs.name,
+        pdf_url: cs.pdf_url ?? null,
         class_id: cs.class_id,
         class: cs.class ? { id: cs.class.id, name: cs.class.name } : undefined,
         topics,

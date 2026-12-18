@@ -123,6 +123,20 @@ export class AppModule {
           },
         },
         {
+          // Subject study PDFs; each upload gets a new file name
+          rootPath: path.join(uploadsBaseDir, 'subject-pdfs'),
+          serveRoot: '/uploads/subject-pdfs',
+          ...commonRouteConfig,
+          serveStaticOptions: {
+            ...commonStaticOptions,
+            maxAge: '1y',
+            setHeaders: (res) => {
+              res.setHeader('Content-Type', 'application/pdf');
+              res.setHeader('Content-Disposition', 'inline');
+            },
+          },
+        },
+        {
           rootPath: path.join(uploadsBaseDir, 'others'),
           serveRoot: '/uploads/others',
           ...commonRouteConfig,

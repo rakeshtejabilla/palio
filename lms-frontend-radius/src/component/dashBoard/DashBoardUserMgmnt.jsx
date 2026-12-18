@@ -36,6 +36,7 @@ import {
   getBatchAcademicYearsApi
 } from "../../service/services/palioManagementApi";
 import { getAllSubjectsApi } from "../../service/services/localSubjectsPalioManagementApi";
+import { byLoginId } from "../../utils/byLoginId";
 
 /** Batch places the student is in now; promoted (completed) ones are history */
 const currentEnrollments = (user) =>
@@ -573,11 +574,7 @@ const DashBoardUserMgmnt = () => {
       });
     }
 
-    result.sort((a, b) =>
-      (a.first_name || "").localeCompare(b.first_name || "", undefined, {
-        sensitivity: "base",
-      })
-    );
+    result.sort(byLoginId);
 
     setFilteredData(result);
   }, [

@@ -496,6 +496,9 @@ export class CloudSubjectPayload {
   name: string;
 
   @Field({ nullable: true })
+  pdf_url?: string;
+
+  @Field({ nullable: true })
   class_id?: number;
 
   @Field(() => CloudClassPayload, { nullable: true })

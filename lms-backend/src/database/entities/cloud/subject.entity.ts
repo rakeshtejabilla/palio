@@ -29,6 +29,11 @@ export class CloudSubject {
   @Column({ type: 'varchar' })
   name: string;
 
+  /** Study PDF for the subject (served from /uploads/subject-pdfs) */
+  @Field({ nullable: true })
+  @Column({ name: 'pdf_url', type: 'varchar', nullable: true })
+  pdf_url?: string;
+
   @Field()
   @CreateDateColumn({
     name: 'created_at',

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { byLoginId } from "../../utils/byLoginId";
 import {
   Box,
   Typography,
@@ -246,7 +247,7 @@ const UserManagementPage = () => {
       if (!fullName.includes(q) && !email.includes(q) && !loginId.includes(q)) return false;
     }
     return true;
-  });
+  }).sort(byLoginId);
 
   const isSuperAdmin = (user) =>
     (user.role?.name || "").toLowerCase() === "superadmin";

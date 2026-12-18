@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { byLoginId } from "../../utils/byLoginId";
 import styled from "./DashBoardPalioUserMgmnt.module.css";
 import {
   Alert,
@@ -335,11 +336,7 @@ const DashBoardPalioUserMgmnt = () => {
           user.login_id?.toLowerCase().includes(query) ||
           user.phone_number?.includes(query)
       )
-      .sort((a, b) =>
-        a.first_name.localeCompare(b.first_name, undefined, {
-          sensitivity: "base",
-        })
-      );
+      .sort(byLoginId);
   }, [userData, classes, classFilter, searchQuery]);
 
   const emptyMessage = searchQuery.trim()

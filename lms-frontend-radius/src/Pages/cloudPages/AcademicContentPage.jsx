@@ -36,6 +36,8 @@ import CloseIcon from "@mui/icons-material/Close";
 import SportsEsportsIcon from "@mui/icons-material/SportsEsports";
 import VideoLibraryIcon from "@mui/icons-material/VideoLibrary";
 import CodeIcon from "@mui/icons-material/Code";
+import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
+import SubjectPdfDialog from "./SubjectPdfDialog";
 
 import {
   getCloudClassesAPI,
@@ -101,6 +103,7 @@ const AcademicContentPage = () => {
   const [uploadSimTarget, setUploadSimTarget] = useState(null); // Deep topic to upload simulation/video for
   const [simFile, setSimFile] = useState(null);
   const [simUploading, setSimUploading] = useState(false);
+  const [pdfSubject, setPdfSubject] = useState(null); // Subject whose PDF dialog is open
   const [previewSim, setPreviewSim] = useState(null); // Deep topic whose simulation/video to preview
 
   useEffect(() => {
@@ -837,6 +840,23 @@ const AcademicContentPage = () => {
                         {sub.name}
                       </Typography>
                       <Box sx={{ display: "flex", alignItems: "center", gap: 0.2, flexShrink: 0 }}>
+                        <Tooltip title={sub.pdf_url ? "Subject PDF added (view / replace)" : "No subject PDF. Click to upload"} arrow>
+                          <IconButton
+                            size="small"
+                            aria-label={sub.pdf_url ? `PDF of ${sub.name}` : `Upload PDF for ${sub.name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPdfSubject(sub);
+                            }}
+                            sx={{
+                              p: 0.4,
+                              color: sub.pdf_url ? "#10b981" : "#ef4444",
+                              "&:hover": { backgroundColor: sub.pdf_url ? "#d1fae5" : "#fee2e2" },
+                            }}
+                          >
+                            <PictureAsPdfOutlinedIcon sx={{ fontSize: 16 }} />
+                          </IconButton>
+                        </Tooltip>
                         <IconButton
                           size="small"
                           onClick={(e) => {
@@ -1817,6 +1837,15 @@ const AcademicContentPage = () => {
           {toast.message}
         </Alert>
       </Snackbar>
+      <SubjectPdfDialog
+        subject={pdfSubject}
+        onClose={() => setPdfSubject(null)}
+        onChanged={(id, url, message) => {
+          setSubjects((prev) => prev.map((x) => (Number(x.id) === Number(id) ? { ...x, pdf_url: url } : x)));
+          setPdfSubject(null);
+          setToast({ open: true, message, severity: "success" });
+        }}
+      />
     </Box>
   );
 };

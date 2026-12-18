@@ -122,12 +122,16 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
               id: cs.id,
               name: cs.name,
               class_id: targetClassId,
+              pdf_url: cs.pdf_url ?? null,
             });
           } else {
             localSub.name = cs.name;
             localSub.class_id = targetClassId;
+            localSub.pdf_url = cs.pdf_url ?? null;
           }
           const savedLocalSub = await localSubjectRepo.save(localSub);
+          // Same as simulations: keep a copy so students can read it offline
+          await this.ensureLocalSimulationFile(cs.pdf_url);
           activeSyncedSubjectIds.add(savedLocalSub.id);
           result.totalRecords++;
           result.processedRecords++;

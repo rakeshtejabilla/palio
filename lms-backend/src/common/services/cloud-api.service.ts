@@ -232,6 +232,7 @@ export class CloudAPIService {
           subjects {
             id
             name
+            pdf_url
             class_id
             class {
               id

@@ -214,6 +214,30 @@ export const uploadCloudSimulationAPI = async (deepTopicId, file) => {
   return data;
 };
 
+/** Uploads (or replaces) a subject's study PDF */
+export const uploadCloudSubjectPdfAPI = async (subjectId, file) => {
+  const token = window.localStorage.getItem('token');
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('subject_id', String(subjectId));
+  const baseUrl = import.meta.env.VITE_LLM_BACKEND_FETCH_BASE_URL || 'http://localhost:3500';
+  const { data } = await axios.post(`${baseUrl}/cloud/files/upload-subject-pdf`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data', Authorization: `Bearer ${token}` },
+  });
+  return data;
+};
+
+export const deleteCloudSubjectPdfAPI = async (subjectId) => {
+  const token = window.localStorage.getItem('token');
+  const baseUrl = import.meta.env.VITE_LLM_BACKEND_FETCH_BASE_URL || 'http://localhost:3500';
+  const { data } = await axios.post(
+    `${baseUrl}/cloud/files/delete-subject-pdf`,
+    { subject_id: String(subjectId) },
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  return data;
+};
+
 export const deleteCloudSimulationAPI = async (deepTopicId, simulationUrl) => {
   const token = window.localStorage.getItem('token');
   const baseUrl = import.meta.env.VITE_LLM_BACKEND_FETCH_BASE_URL || 'http://localhost:3500';
