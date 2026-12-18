@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { DataSource, EntityManager, In, Not } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { v4 as uuidv4 } from 'uuid';
 import { AuthenticatedUser } from '../../common/types';
@@ -32,6 +32,11 @@ import { CreateTeacherResponse } from '../../local/user/dto/create-teacher-respo
 import { LocalUsersResponse } from '../../local/user/dto/local-users-response.dto';
 import { UpdateUserDto } from '../../local/user/dto/update-user.input';
 import { CloudPortalService } from './cloud-portal.service';
+import {
+  checkPromoteInput,
+  PromoteBatchInput,
+  PromoteBatchResult,
+} from '../../local/batch/types/promote-batch.type';
 
 export type ContentLevel =
   | 'class'
@@ -746,6 +751,103 @@ export class CloudSchoolAdminService {
     });
     if (!batch) throw new NotFoundException('Batch not found');
     return batch;
+  }
+
+  /** Same as the local promoteBatch: next year's batch and class */
+  async promoteBatch(
+    input: PromoteBatchInput,
+    authUser: AuthenticatedUser,
+  ): Promise<PromoteBatchResult> {
+    await this.portal.assertCloudMode(authUser.school_id);
+    let newName: string | undefined;
+    try {
+      newName = checkPromoteInput(input);
+    } catch (err) {
+      throw new BadRequestException(err.message);
+    }
+    const from = await this.getBatch(input.from_batch_id, authUser);
+    const classPath = await this.resolvePath('class', input.class_id, authUser.school_id);
+    const students = await this.getActiveStudents(from.id, input.from_academic_year);
+    if (!students.length) {
+      throw new BadRequestException(
+        `No active students in '${from.name}' for ${input.from_academic_year}.`,
+      );
+    }
+    const userIds = students.map((s) => s.id);
+
+    return this.cloudDataSource.transaction(async (em) => {
+      let to: Batch | null;
+      if (newName) {
+        if (await em.findOne(Batch, { where: { name: newName, school_id: authUser.school_id } })) {
+          throw new BadRequestException(
+            `Batch with name '${newName}' already exists. Choose it from the list instead.`,
+          );
+        }
+        to = em.create(Batch, {
+          id: uuidv4(),
+          universal_id: uuidv4(),
+          name: newName,
+          school_id: authUser.school_id,
+          sync_status: 'pending',
+        });
+        await em.save(to);
+      } else {
+        to = await em.findOne(Batch, {
+          where: { id: input.to_batch_id, school_id: authUser.school_id },
+        });
+        if (!to) throw new NotFoundException('New batch not found.');
+      }
+
+      const already = new Set(
+        (
+          await em.find(UserBatchEnrollment, {
+            where: { batch_id: to.id, user_id: In(userIds), status: 'active' },
+          })
+        ).map((e) => e.user_id),
+      );
+      const now = new Date();
+      await em.update(
+        UserBatchEnrollment,
+        {
+          batch_id: from.id,
+          academic_year: input.from_academic_year,
+          status: 'active',
+          user_id: In(userIds),
+        },
+        { status: 'completed', completed_at: now, sync_status: 'pending', updated_at: now },
+      );
+      const rows = students
+        .filter((s) => !already.has(s.id))
+        .map((s) => ({
+          id: uuidv4(),
+          universal_id: uuidv4(),
+          user_id: s.id,
+          batch_id: to.id,
+          school_id: authUser.school_id,
+          academic_year: input.to_academic_year,
+          enrolled_at: now,
+          status: 'active',
+          sync_status: 'pending',
+        }));
+      if (rows.length) await em.insert(UserBatchEnrollment, rows);
+
+      if (input.end_old_classes) {
+        await em.update(
+          UserClassEnrollment,
+          { user_id: In(userIds), is_current: true, class_id: Not(classPath.class_id) },
+          { is_current: false, end_date: now, sync_status: 'pending', updated_at: now },
+        );
+      }
+      for (const s of students) {
+        await this.addPaths(em, s, authUser.school_id, [classPath]);
+      }
+      return {
+        batch_id: to.id,
+        batch_name: to.name,
+        moved: rows.length,
+        already_there: already.size,
+      };
+    });
   }
 
   private async getActiveStudents(

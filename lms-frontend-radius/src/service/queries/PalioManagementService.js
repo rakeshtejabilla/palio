@@ -166,6 +166,19 @@ export const updateBatchQuery = (id, name) => `
   }
 `;
 
+export const promoteBatchQuery = (input) => `
+  mutation {
+    promoteBatch(input: {
+      from_batch_id: ${JSON.stringify(input.from_batch_id)}
+      from_academic_year: ${JSON.stringify(input.from_academic_year)}
+      ${input.to_batch_id ? `to_batch_id: ${JSON.stringify(input.to_batch_id)}` : `to_batch_name: ${JSON.stringify(input.to_batch_name)}`}
+      to_academic_year: ${JSON.stringify(input.to_academic_year)}
+      class_id: ${Number(input.class_id)}
+      end_old_classes: ${input.end_old_classes ? "true" : "false"}
+    }) { batch_id batch_name moved already_there }
+  }
+`;
+
 export const deleteBatchQuery = (id) => `
   mutation {
     deleteBatch(id: ${JSON.stringify(id)})

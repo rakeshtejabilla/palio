@@ -22,6 +22,7 @@ import {
   PersonAdd as PersonAddIcon,
   Edit as EditIcon,
   DeleteOutline as DeleteIcon,
+  Upgrade as UpgradeIcon,
 } from "@mui/icons-material";
 import {
   createBatch,
@@ -30,6 +31,7 @@ import {
 import EnrollmentDialog from "./EnrollmentDialog";
 import EditBatchDialog from "./EditBatchDialog";
 import DeleteBatchDialog from "./DeleteBatchDialog";
+import PromoteBatchDialog from "./PromoteBatchDialog";
 import ViewOnlyInfo from "../../component/cloudComponents/ViewOnlyInfo";
 import { useSchoolStatus } from "../../hooks/useSchoolStatus";
 
@@ -51,6 +53,7 @@ const BatchesViewPage = () => {
   const [selectedBatch, setSelectedBatch] = useState(null);
   const [batchToEdit, setBatchToEdit] = useState(null);
   const [batchToDelete, setBatchToDelete] = useState(null);
+  const [promoteOpen, setPromoteOpen] = useState(false);
   
   // State for enrollment dialog
   const [enrollmentDialog, setEnrollmentDialog] = useState({
@@ -160,6 +163,7 @@ const BatchesViewPage = () => {
   const handleBatchChanged = (message) => {
     setBatchToEdit(null);
     setBatchToDelete(null);
+    setPromoteOpen(false);
     showSnackbar(message, "success");
     fetchBatches();
   };
@@ -208,15 +212,26 @@ const BatchesViewPage = () => {
         <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>
           Batch Management
         </Typography>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={handleOpenBatchDialog}
-          disabled={viewOnly}
-          sx={{ borderRadius: 2 }}
-        >
-          New Batch
-        </Button>
+        <Box sx={{ display: "flex", gap: 2 }}>
+          <Button
+            variant="outlined"
+            startIcon={<UpgradeIcon />}
+            onClick={() => setPromoteOpen(true)}
+            disabled={viewOnly || !batches.length}
+            sx={{ borderRadius: 2 }}
+          >
+            Promote Batch
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={handleOpenBatchDialog}
+            disabled={viewOnly}
+            sx={{ borderRadius: 2 }}
+          >
+            New Batch
+          </Button>
+        </Box>
       </Box>
       {showViewOnlyInfo && <ViewOnlyInfo />}
 
@@ -418,6 +433,12 @@ const BatchesViewPage = () => {
         batch={batchToEdit}
         onClose={() => setBatchToEdit(null)}
         onSaved={handleBatchChanged}
+      />
+      <PromoteBatchDialog
+        open={promoteOpen}
+        batches={batches}
+        onClose={() => setPromoteOpen(false)}
+        onPromoted={handleBatchChanged}
       />
       <DeleteBatchDialog
         batch={batchToDelete}

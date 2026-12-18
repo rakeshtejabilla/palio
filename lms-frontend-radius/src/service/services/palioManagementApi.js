@@ -16,6 +16,7 @@ import {
   createBatchQuery,
   updateBatchQuery,
   deleteBatchQuery,
+  promoteBatchQuery,
   getAllBatchestoAdminQuery,
   getBatchAcademicYearsQuery,
   getBatchUsersQuery,
@@ -201,6 +202,13 @@ export const createBatch = async (batch_name) => {
 export const updateBatchApi = async (id, name) => {
   const { data } = await axiosInstance.post("/", {
     query: updateBatchQuery(id, name),
+  });
+  return data;
+};
+
+export const promoteBatchApi = async (input) => {
+  const { data } = await axiosInstance.post("/", {
+    query: promoteBatchQuery(input),
   });
   return data;
 };

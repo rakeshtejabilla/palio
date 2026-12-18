@@ -9,6 +9,7 @@ import { AuthenticatedUser } from '../../common/types';
 import { BatchUserType } from './types/batch-user.type';
 import { BatchInfoType } from './types/batch-info.type';
 import { LocalAcademicYearDto } from './types/academic-year.dto';
+import { PromoteBatchInput, PromoteBatchResult } from './types/promote-batch.type';
 
 @Resolver(() => Batch)
 export class BatchResolver {
@@ -65,6 +66,16 @@ export class BatchResolver {
     @Context('req') req: { user: AuthenticatedUser },
   ) {
     return this.batchService.deleteBatch(id, req.user);
+  }
+
+  @Mutation(() => PromoteBatchResult)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin')
+  async promoteBatch(
+    @Args('input') input: PromoteBatchInput,
+    @Context('req') req: { user: AuthenticatedUser },
+  ): Promise<PromoteBatchResult> {
+    return this.batchService.promoteBatch(input, req.user);
   }
 
   @Query(() => [String], { name: 'getBatchAcademicYears' })

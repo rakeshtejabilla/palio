@@ -6,7 +6,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { In, IsNull, Not, Repository } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
 import { deletedBatchName } from '../../common/utils/deleted-batch.util';
 import { Batch } from '../../database/entities/local/batch.entity';
@@ -16,6 +16,13 @@ import { LocalUserBatchEnrollment } from '../../database/entities/local/user-bat
 import { AuthenticatedUser } from '../../common/types';
 import { UserBatchEnrollmentService } from '../user/user-batch-enrollment.service';
 import { LocalAcademicYearDto } from './types/academic-year.dto';
+import { Class } from '../../database/entities/local/class.entity';
+import { User } from '../../database/entities/local/user.entity';
+import {
+  checkPromoteInput,
+  PromoteBatchInput,
+  PromoteBatchResult,
+} from './types/promote-batch.type';
 
 @Injectable()
 export class BatchService {
@@ -174,6 +181,139 @@ export class BatchService {
       });
     });
     return true;
+  }
+
+  /**
+   * Moves the active students of a batch + academic year to a batch for the
+   * next year and class. Their old place is marked completed (kept as
+   * history); accounts, login IDs and results are not touched.
+   */
+  async promoteBatch(
+    input: PromoteBatchInput,
+    user: AuthenticatedUser,
+  ): Promise<PromoteBatchResult> {
+    if (user.role !== 'admin') {
+      throw new ForbiddenException('Only admins can promote batches.');
+    }
+    let newName: string | undefined;
+    try {
+      newName = checkPromoteInput(input);
+    } catch (err) {
+      throw new BadRequestException(err.message);
+    }
+    const from = await this.batchRepository.findOne({
+      where: { id: input.from_batch_id, school: { id: user.school_id } },
+    });
+    if (!from) throw new NotFoundException('Batch not found.');
+
+    return this.batchRepository.manager.transaction(async (em) => {
+      const cls = await em.findOne(Class, {
+        where: { id: input.class_id, school: { id: user.school_id } },
+      });
+      if (!cls) throw new BadRequestException('Class not found in this school.');
+
+      const old = await em.find(LocalUserBatchEnrollment, {
+        where: {
+          batch: { id: from.id },
+          academic_year: input.from_academic_year,
+          status: 'active',
+        },
+        relations: ['user', 'user.role'],
+      });
+      const students = old.filter((e) => e.user?.role?.name === 'student');
+      if (!students.length) {
+        throw new BadRequestException(
+          `No active students in '${from.name}' for ${input.from_academic_year}.`,
+        );
+      }
+
+      // Target batch: an existing one of this school or a new one
+      let to: Batch | null;
+      if (newName) {
+        if (await em.findOne(Batch, { where: { name: newName, school: { id: user.school_id } } })) {
+          throw new ConflictException(
+            `Batch with name '${newName}' already exists. Choose it from the list instead.`,
+          );
+        }
+        const school = await em.findOne(School, { where: { id: user.school_id } });
+        to = await em.save(
+          em.create(Batch, {
+            name: newName,
+            school,
+            school_id: school.id,
+            universal_id: uuidv4(),
+            sync_status: 'pending',
+          }),
+        );
+      } else {
+        to = await em.findOne(Batch, {
+          where: { id: input.to_batch_id, school: { id: user.school_id } },
+        });
+        if (!to) throw new NotFoundException('New batch not found.');
+      }
+
+      const userIds = students.map((e) => e.user.id);
+      const already = new Set(
+        (
+          await em.find(LocalUserBatchEnrollment, {
+            where: { batch: { id: to.id }, user: { id: In(userIds) }, status: 'active' },
+            relations: ['user'],
+          })
+        ).map((e) => e.user.id),
+      );
+
+      const now = new Date();
+      await em.update(
+        LocalUserBatchEnrollment,
+        { id: In(students.map((e) => e.id)) },
+        { status: 'completed', completed_at: now, sync_status: 'pending', updated_at: now },
+      );
+      for (const e of students) {
+        if (already.has(e.user.id)) continue;
+        await this.userBatchEnrollmentService.createEnrollmentWithTransaction(
+          { user_id: e.user.id, batch_id: to.id, academic_year: input.to_academic_year },
+          user,
+          em,
+        );
+      }
+
+      // Classes: end the old ones (results stay), add the new one
+      if (input.end_old_classes) {
+        await em.update(
+          LocalUserClassEnrollment,
+          { user_id: In(userIds), is_current: true, class_id: Not(cls.id) },
+          { is_current: false, end_date: now, sync_status: 'pending', updated_at: now },
+        );
+      }
+      const inClass = new Set(
+        (
+          await em.find(LocalUserClassEnrollment, {
+            where: { user_id: In(userIds), class_id: cls.id, is_current: true },
+          })
+        ).map((e) => e.user_id),
+      );
+      const users = await em.find(User, { where: { id: In(userIds) } });
+      for (const u of users) {
+        if (inClass.has(u.id)) continue;
+        await em.save(
+          em.create(LocalUserClassEnrollment, {
+            universal_id: u.universal_id,
+            user_id: u.id,
+            school_id: user.school_id,
+            class_id: cls.id,
+            is_current: true,
+            sync_status: 'pending',
+          }),
+        );
+      }
+
+      return {
+        batch_id: to.id,
+        batch_name: to.name,
+        moved: students.length - already.size,
+        already_there: already.size,
+      };
+    });
   }
 
   /**

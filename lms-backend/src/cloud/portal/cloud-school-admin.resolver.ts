@@ -28,6 +28,10 @@ import { CreateTeacherResponse } from '../../local/user/dto/create-teacher-respo
 import { LocalUsersResponse } from '../../local/user/dto/local-users-response.dto';
 import { UpdateUserDto } from '../../local/user/dto/update-user.input';
 import {
+  PromoteBatchInput,
+  PromoteBatchResult,
+} from '../../local/batch/types/promote-batch.type';
+import {
   GetEnrolledUsersByClassIdArgs,
   GetEnrolledUsersBySubjectIdArgs,
   GetEnrolledUsersByTopicIdArgs,
@@ -547,6 +551,17 @@ export class CloudSchoolAdminResolver {
     @Context('req') req: RequestWithUser,
   ): Promise<UserClassEnrollment[]> {
     return this.service.getUserEnrollments(userId, req.user);
+  }
+
+  @Mutation(() => PromoteBatchResult, { name: 'promoteBatch' })
+  @NetworkAccess(NetworkMode.ONLINE)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin')
+  async promoteBatch(
+    @Args('input') input: PromoteBatchInput,
+    @Context('req') req: RequestWithUser,
+  ): Promise<PromoteBatchResult> {
+    return this.service.promoteBatch(input, req.user);
   }
 
   @Query(() => [User], { name: 'getEnrolledUsersByClassId' })
