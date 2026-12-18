@@ -12,7 +12,13 @@ import { SubmitAnswerInputData } from './dto/submit-answer-input-data.input';
 import { SubmitAnswersResponse } from './dto/submit-answers-response.dto';
 import { AggregatedUserSubmissionsDto } from './dto/aggregated-submissions.dto';
 import { E_Verdict } from './enums/verdict.enum';
-import { E_Blooms } from './enums/blooms.enum';
+import {
+  LEFT_EARLY,
+  isAnswerCorrect,
+  levelResponse,
+  nextLevel,
+  notLeftEarly,
+} from '../../common/utils/quiz-level.util';
 // import { UserSubmissionsDto } from './dto/response.dto';
 // import { UserSubmissionsDto1 } from './dto/response1.dto';
 
@@ -44,6 +50,7 @@ export class UserQuestionStatsService {
     verdict: E_Verdict,
     inputData: SubmitAnswerInputData[],
     user: AuthenticatedUser,
+    leftEarly = false,
   ): Promise<SubmitAnswersResponse> {
     /* ─── validation ─── */
     if (!Array.isArray(inputData) || !inputData.length) {
@@ -93,30 +100,15 @@ export class UserQuestionStatsService {
       where: {
         user_id: user.id,
         deep_topic_id,
+        metadata: notLeftEarly(),
       },
       order: { answered_at: 'DESC' },
     });
-    const currentLvl = existing?.blooms_id; // undefined on first run
 
     /* ─── decide level to SAVE ─── */
-    let saveLvl: number;
-    if (verdict === E_Verdict.PASSED) {
-      if (existing?.verdict === E_Verdict.FAILED) {
-        saveLvl = currentLvl || 1;
-      } else {
-        saveLvl = currentLvl
-          ? Math.min(currentLvl + 1, E_Blooms.MAX_BLOOMS)
-          : 1;
-      }
-    } else {
-      if (existing?.verdict === E_Verdict.PASSED) {
-        saveLvl = currentLvl || 1; // don't drop level if previously passed
-      } else {
-        saveLvl = currentLvl
-          ? Math.max(currentLvl - 1, E_Blooms.MIN_BLOOMS)
-          : 1;
-      }
-    }
+    const saveLvl = leftEarly
+      ? existing?.blooms_id || 1
+      : nextLevel(verdict, existing);
 
     /* ─── persist submission ─── */
 
@@ -148,6 +140,12 @@ export class UserQuestionStatsService {
       stats.selected_answer = data.selected_answer;
       stats.solution = data.solution;
       stats.verdict = verdict;
+      if (leftEarly) {
+        stats.metadata = LEFT_EARLY;
+        stats.verdict = isAnswerCorrect(data)
+          ? E_Verdict.PASSED
+          : E_Verdict.FAILED;
+      }
       stats.answered_at = new Date();
 
       // Populate PracticeQuestion fields
@@ -178,15 +176,10 @@ export class UserQuestionStatsService {
     await this.userQuestionStatsRepository.save(userQuestionStatsToSave);
 
     /* ─── craft response ─── */
-    if (verdict === E_Verdict.PASSED && saveLvl === E_Blooms.MAX_BLOOMS) {
-      return { message: '🎉 Congrats! You have mastered this topic.' };
+    if (leftEarly) {
+      return { message: 'Saved', blooms_id: saveLvl, redirect: false };
     }
-
-    if (verdict === E_Verdict.FAILED && currentLvl === 1) {
-      return { message: 'Saved', blooms_id: saveLvl, redirect: true };
-    }
-
-    return { message: 'Saved', blooms_id: saveLvl, redirect: false };
+    return levelResponse(verdict, saveLvl, existing);
   }
 
   /** 🔁 Shared aggregator for both single and multi-user */
@@ -214,7 +207,6 @@ export class UserQuestionStatsService {
     for (const r of rows) {
       const deepTopicId = r.deep_topic_id;
       const deepTopicName = r.deep_topic_name || 'Unknown';
-      const verdict = r.verdict?.toLowerCase() ?? 'failed';
       const bloomsId = r.blooms_id || 0;
       const bloomName =
         bloomIdToName.get(bloomsId) ?? `blooms_${bloomsId || 'unknown'}`;
@@ -241,7 +233,7 @@ export class UserQuestionStatsService {
       const bloomsData = topic.blooms_data[bloomName];
       const labels = [r.label1, r.label2, r.label3, r.label4].filter(Boolean);
 
-      if (verdict === 'passed') {
+      if (isAnswerCorrect(r)) {
         bloomsData.passed_count++;
         for (const label of labels) {
           bloomsData.passed_labels[label] =
@@ -305,6 +297,8 @@ export class UserQuestionStatsService {
         'deep_topic_name',
         'blooms_id',
         'verdict',
+        'answer',
+        'selected_answer',
         'label1',
         'label2',
         'label3',

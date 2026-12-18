@@ -136,8 +136,15 @@ export class CloudPortalResolver {
     @Args('inputData', { type: () => [SubmitAnswerInputData] })
     inputData: SubmitAnswerInputData[],
     @Context('req') req: any,
+    @Args('leftEarly', { type: () => Boolean, nullable: true })
+    leftEarly?: boolean,
   ): Promise<SubmitAnswersResponse> {
-    return this.portalService.submitAnswers(verdict, inputData, req.user);
+    return this.portalService.submitAnswers(
+      verdict,
+      inputData,
+      req.user,
+      leftEarly ?? false,
+    );
   }
 
   @Query(() => [CloudUserDeepTopicSummary], { name: 'getUserDeepTopicSummaries' })

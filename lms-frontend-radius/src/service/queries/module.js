@@ -769,15 +769,16 @@ export const UserPracticeModule = (payload) => {
     blooms_id: ${question.blooms_id || 1}
     practice_question_id: ${question.practice_question_id}
     options: ${JSON.stringify([JSON.stringify(question.options)])}
-    answer: "${question.answer.replace(/"/g, '\\"')}"
-    selected_answer: ${question.selectedAnswer ? `"${question.selectedAnswer.replace(/"/g, '\\"')}"` : 'null'}
-    solution: "${(question.solution || "").replace(/"/g, '\\"')}"
+    answer: ${JSON.stringify(question.answer)}
+    selected_answer: ${question.selectedAnswer ? JSON.stringify(question.selectedAnswer) : 'null'}
+    solution: ${JSON.stringify(question.solution || "")}
   }`).join('\n');
 
   return `
   mutation {
     submitAnswers(
       verdict: ${payload.status}
+      ${payload.leftEarly ? "leftEarly: true" : ""}
       inputData: [${inputDataString}]
     ) {
       message

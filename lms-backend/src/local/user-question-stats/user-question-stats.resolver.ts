@@ -30,11 +30,14 @@ export class UserQuestionStatsResolver {
     @Args('inputData', { type: () => [SubmitAnswerInputData] })
     inputData: SubmitAnswerInputData[],
     @Context('req') req: { user: AuthenticatedUser },
+    @Args('leftEarly', { type: () => Boolean, nullable: true })
+    leftEarly?: boolean,
   ): Promise<SubmitAnswersResponse> {
     return this.userQuestionStatsService.submitAnswers(
       verdict,
       inputData,
       req.user,
+      leftEarly ?? false,
     );
   }
 

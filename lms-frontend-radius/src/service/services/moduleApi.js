@@ -1121,6 +1121,7 @@ export const sendPracticeModule = async (payload) => {
 
     const fullPayload = {
       status: payload.status,
+      leftEarly: payload.leftEarly,
       questions: questions,
     };
 

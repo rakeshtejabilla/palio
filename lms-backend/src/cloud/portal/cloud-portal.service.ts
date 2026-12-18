@@ -25,6 +25,13 @@ import { UserQuestionStats as CloudUserQuestionStats } from '../../database/enti
 import { UserDeepTopicSummary as CloudUserDeepTopicSummary } from '../../database/entities/cloud/user-deep-topic-summary.entity';
 import { deletedBatchName } from '../../common/utils/deleted-batch.util';
 import { generateUniqueSchoolCode } from '../../common/utils/login-id.util';
+import {
+  LEFT_EARLY,
+  isAnswerCorrect,
+  levelResponse,
+  nextLevel,
+  notLeftEarly,
+} from '../../common/utils/quiz-level.util';
 import { E_Verdict } from '../../local/user-question-stats/enums/verdict.enum';
 import { SubmitAnswerInputData } from '../../local/user-question-stats/dto/submit-answer-input-data.input';
 import { SubmitAnswersResponse } from '../../local/user-question-stats/dto/submit-answers-response.dto';
@@ -246,6 +253,7 @@ export class CloudPortalService {
     verdict: E_Verdict,
     inputData: SubmitAnswerInputData[],
     user: any,
+    leftEarly = false,
   ): Promise<SubmitAnswersResponse> {
     if (!Array.isArray(inputData) || !inputData.length) {
       throw new BadRequestException('No answers supplied');
@@ -262,7 +270,17 @@ export class CloudPortalService {
       order: { created_at: 'DESC' },
     });
 
-    const savedIds: string[] = [];
+    // Same level rules as the local server
+    const last = await statsRepo.findOne({
+      where: {
+        user_id: user.sub,
+        deep_topic_id: inputData[0].deep_topic_id,
+        metadata: notLeftEarly(),
+      },
+      order: { answered_at: 'DESC' },
+    });
+    const level = leftEarly ? last?.blooms_id || 1 : nextLevel(verdict, last);
+
     for (const item of inputData) {
       const pq = item.practice_question_id
         ? await pqRepo.findOne({ where: { id: item.practice_question_id } })
@@ -277,10 +295,11 @@ export class CloudPortalService {
         user_id: user.sub,
         school_id: user.school_id,
         batch_id: activeBatchEnroll?.batch_id,
-        blooms_id: pq?.blooms_id ?? item.blooms_id,
+        blooms_id: level,
         deep_topic_id: item.deep_topic_id,
         practice_question_id: item.practice_question_id,
         verdict: String(verdict),
+        metadata: leftEarly ? LEFT_EARLY : undefined,
         answered_at: new Date(),
         options: pq?.options,
         answer: pq?.answer,
@@ -294,15 +313,18 @@ export class CloudPortalService {
         sync_status: 'pending',
       });
 
-      const saved = await statsRepo.save(stat);
-      savedIds.push(saved.id);
+      if (leftEarly) {
+        stat.verdict = isAnswerCorrect(stat)
+          ? E_Verdict.PASSED
+          : E_Verdict.FAILED;
+      }
+      await statsRepo.save(stat);
     }
 
     // Analysis starts when an admin or teacher clicks Push
-    return {
-      success: true,
-      message: `Saved ${savedIds.length} answer(s) in Cloud.`,
-    } as SubmitAnswersResponse;
+    return leftEarly
+      ? { message: 'Saved', blooms_id: level, redirect: false }
+      : levelResponse(verdict, level, last);
   }
 
   async getUserDeepTopicSummaries(user: any, targetUserId?: string) {

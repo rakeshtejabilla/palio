@@ -54,6 +54,10 @@ const RadiusQuizPage = () => {
   } = location.state || {};
 
   const timerRef = useRef(null);
+  // Answers already sent, so that leaving does not send them again
+  const savedIdsRef = useRef(new Set());
+  const [isExiting, setIsExiting] = useState(false);
+  const [exitError, setExitError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [questionsData, setQuestionData] = useState({});
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
@@ -290,6 +294,9 @@ const RadiusQuizPage = () => {
 
     try {
       const response = await sendPracticeModule(payload);
+      if (response.data?.submitAnswers) {
+        answeredQuestions.forEach((q) => savedIdsRef.current.add(q.id));
+      }
       // console.log("Progress submitted successfully:", response);
 
       if (response.data?.submitAnswers?.redirect) {
@@ -412,6 +419,7 @@ const RadiusQuizPage = () => {
           setQuestions(freshQuestions);
           setCurrent(0);
           setSelectedAnswers({});
+          savedIdsRef.current.clear();
           setQuestionTimes({});
           setCurrentTime(0);
           setConsecutiveCorrect(0);
@@ -498,6 +506,52 @@ const RadiusQuizPage = () => {
       .filter((q) => q !== null);
 
     return shuffleArray(transformed);
+  };
+
+  // Saves the answers given since the last save, then leaves the quiz
+  const handleExit = async () => {
+    const unsaved = questions.filter(
+      (q) =>
+        selectedAnswers[q.id] !== undefined && !savedIdsRef.current.has(q.id)
+    );
+
+    // After a failed save, a second click leaves without saving
+    if (unsaved.length && !exitError) {
+      const currentQid = questions[current].id;
+      setIsExiting(true);
+      try {
+        const response = await sendPracticeModule({
+          status: "PASSED", // not used: each answer is checked on its own
+          leftEarly: true,
+          questions: unsaved.map((q) => ({
+            practice_question_id: q.id,
+            deep_topic_id: q.deep_topic_id,
+            timeSpent:
+              (questionTimes[q.id] || 0) +
+              (q.id === currentQid ? currentTime : 0),
+            options: Object.values(q.options),
+            answer: q.answer,
+            selectedAnswer: q.options[selectedAnswers[q.id]],
+            solution: q.solution || "",
+            blooms_id: q.blooms_id,
+          })),
+        });
+        if (!response.data?.submitAnswers) {
+          throw new Error(response.errors?.[0]?.message);
+        }
+      } catch (error) {
+        console.error("Error saving answers on exit:", error);
+        setExitError(
+          "Your last answers could not be saved. Click Yes to exit without saving them."
+        );
+        return;
+      } finally {
+        setIsExiting(false);
+      }
+    }
+
+    setShowExitConfirmation(false);
+    navigate(`/student/dashboard`);
   };
 
   const handleSubmit = () => {
@@ -857,6 +911,11 @@ const RadiusQuizPage = () => {
                 <Typography variant="h6" style={{ marginBottom: "16px" }}>
                   Are you sure you want to exit?
                 </Typography>
+                {exitError && (
+                  <Typography color="error" style={{ marginBottom: "16px" }}>
+                    {exitError}
+                  </Typography>
+                )}
 
                 <div
                   style={{
@@ -867,18 +926,18 @@ const RadiusQuizPage = () => {
                 >
                   <Button
                     variant="contained"
-                    onClick={() => {
-                      setShowExitConfirmation(false),
-                        navigate(`/student/dashboard`);
-                    }}
+                    onClick={handleExit}
+                    disabled={isExiting}
                   >
-                    Yes
+                    {isExiting ? "Saving..." : "Yes"}
                   </Button>
 
                   <Button
                     variant="contained"
                     color="error"
+                    disabled={isExiting}
                     onClick={() => {
+                      setExitError("");
                       setShowExitConfirmation(false);
                     }}
                   >

@@ -1,3 +1,4 @@
+import { isAnswerCorrect } from '../../common/utils/quiz-level.util';
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -397,7 +398,6 @@ export class LLMQueueTriggerService {
     for (const r of rows) {
       const deepTopicId = r.deep_topic_id;
       const deepTopicName = r.deep_topic_name || 'Unknown';
-      const verdict = r.verdict?.toLowerCase() ?? 'failed';
       const bloomsId = r.blooms_id || 0;
       const bloomName =
         bloomIdToName.get(bloomsId) ?? `blooms_${bloomsId || 'unknown'}`;
@@ -424,7 +424,7 @@ export class LLMQueueTriggerService {
       const bloomsData = topic.blooms_data[bloomName];
       const labels = [r.label1, r.label2, r.label3, r.label4].filter(Boolean);
 
-      if (verdict === 'passed' || verdict === 'correct') {
+      if (isAnswerCorrect(r)) {
         bloomsData.passed_count++;
         for (const label of labels) {
           bloomsData.passed_labels[label] =
