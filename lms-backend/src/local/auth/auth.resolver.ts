@@ -1,6 +1,9 @@
-import { Resolver, Mutation, Args, Context } from '@nestjs/graphql';
+import { Resolver, Mutation, Query, Args, Context } from '@nestjs/graphql';
 import { AuthService } from './auth.service';
 import { LoginResponse } from '../../common/dto/login-response.dto';
+import { UpdateMyAccountInput } from '../../common/dto/update-my-account.input';
+import { MyAccount } from '../../common/dto/my-account.dto';
+import { RequestWithUser } from '../../common/types';
 
 import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
@@ -22,6 +25,23 @@ export class AuthResolver {
     @Args('password') password: string,
   ): Promise<LoginResponse> {
     return await this.authService.login(email, password);
+  }
+
+  @Query(() => MyAccount)
+  @NetworkAccess(NetworkMode.OFFLINE)
+  @UseGuards(JwtAuthGuard)
+  async getMyAccount(@Context('req') req: RequestWithUser): Promise<MyAccount> {
+    return this.authService.getMyAccount(req.user.id);
+  }
+
+  @Mutation(() => LoginResponse)
+  @NetworkAccess(NetworkMode.OFFLINE)
+  @UseGuards(JwtAuthGuard)
+  async updateMyAccount(
+    @Args('input') input: UpdateMyAccountInput,
+    @Context('req') req: RequestWithUser,
+  ): Promise<LoginResponse> {
+    return this.authService.updateMyAccount(req.user.id, input);
   }
 
   @Mutation(() => Boolean, { name: 'localLogout' })

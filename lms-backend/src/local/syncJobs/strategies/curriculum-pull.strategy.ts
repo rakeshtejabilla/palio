@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
+import { alignCurriculumIds, setSequences } from './curriculum-id-alignment';
 import { BaseSyncStrategy, PullResult, PushResult } from './base-sync-strategy';
 import { Class as LocalClass } from '../../../database/entities/local/class.entity';
 import { Subject as LocalSubject } from '../../../database/entities/local/subject.entity';
@@ -51,17 +52,26 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
 
       const apiRes = await this.context.cloudApiService.pullCurriculum();
 
+      // Use the cloud's numbers (older school databases may have their own)
+      const renumbered = await alignCurriculumIds(
+        this.context.localDataSource,
+        this.context.schoolId,
+        apiRes,
+        this.logger,
+      );
+      if (renumbered) {
+        this.logger.warn(`Renumbered ${renumbered} curriculum rows to the cloud numbers`);
+      }
+
       // 1. Sync allocated classes (including standalone classes without subjects yet)
       for (const cc of apiRes.classes ?? []) {
         try {
           let localClass = await localClassRepo.findOne({
-            where: [
-              { id: cc.id },
-              { name: cc.name, school: { id: this.context.schoolId } },
-            ],
+            where: { id: cc.id },
           });
           if (!localClass) {
             localClass = localClassRepo.create({
+              id: cc.id,
               name: cc.name,
               school: { id: this.context.schoolId } as any,
             });
@@ -84,13 +94,11 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
           let savedLocalClass: LocalClass | null = null;
           if (cs.class) {
             let localClass = await localClassRepo.findOne({
-              where: [
-                { id: cs.class.id },
-                { name: cs.class.name, school: { id: this.context.schoolId } },
-              ],
+              where: { id: cs.class.id },
             });
             if (!localClass) {
               localClass = localClassRepo.create({
+                id: cs.class.id,
                 name: cs.class.name,
                 school: { id: this.context.schoolId } as any,
               });
@@ -107,34 +115,34 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
           const targetClassId = savedLocalClass ? savedLocalClass.id : cs.class_id;
 
           let localSub = await localSubjectRepo.findOne({
-            where: [
-              { id: cs.id },
-              { name: cs.name, class_id: targetClassId },
-            ],
+            where: { id: cs.id },
           });
           if (!localSub) {
             localSub = localSubjectRepo.create({
+              id: cs.id,
               name: cs.name,
               class_id: targetClassId,
+              pdf_url: cs.pdf_url ?? null,
             });
           } else {
             localSub.name = cs.name;
             localSub.class_id = targetClassId;
+            localSub.pdf_url = cs.pdf_url ?? null;
           }
           const savedLocalSub = await localSubjectRepo.save(localSub);
+          // Same as simulations: keep a copy so students can read it offline
+          await this.ensureLocalSimulationFile(cs.pdf_url);
           activeSyncedSubjectIds.add(savedLocalSub.id);
           result.totalRecords++;
           result.processedRecords++;
 
           for (const ct of cs.topics || []) {
             let localTop = await localTopicRepo.findOne({
-              where: [
-                { id: ct.id },
-                { name: ct.name, subject_id: savedLocalSub.id },
-              ],
+              where: { id: ct.id },
             });
             if (!localTop) {
               localTop = localTopicRepo.create({
+                id: ct.id,
                 name: ct.name,
                 subject_id: savedLocalSub.id,
               });
@@ -148,13 +156,11 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
 
             for (const cst of ct.subTopics || []) {
               let localSubTop = await localSubTopicRepo.findOne({
-                where: [
-                  { id: cst.id },
-                  { name: cst.name, topic_id: savedLocalTop.id },
-                ],
+                where: { id: cst.id },
               });
               if (!localSubTop) {
                 localSubTop = localSubTopicRepo.create({
+                  id: cst.id,
                   name: cst.name,
                   topic_id: savedLocalTop.id,
                 });
@@ -168,13 +174,11 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
 
               for (const cdt of cst.deepTopics || []) {
                 let localDeepTop = await localDeepTopicRepo.findOne({
-                  where: [
-                    { id: cdt.id },
-                    { name: cdt.name, sub_topic_id: savedLocalSubTop.id },
-                  ],
+                  where: { id: cdt.id },
                 });
                 if (!localDeepTop) {
                   localDeepTop = localDeepTopicRepo.create({
+                    id: cdt.id,
                     name: cdt.name,
                     sub_topic_id: savedLocalSubTop.id,
                     simulation_url: cdt.simulation_url,
@@ -192,16 +196,11 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
 
                 for (const cq of cdt.practiceQuestions || []) {
                   let localQ = await localQuestionRepo.findOne({
-                    where: [
-                      { id: cq.id },
-                      {
-                        question: cq.question,
-                        deep_topic_id: savedLocalDeepTop.id,
-                      },
-                    ],
+                    where: { id: cq.id },
                   });
                   if (!localQ) {
                     localQ = localQuestionRepo.create({
+                      id: cq.id,
                       deep_topic_id: savedLocalDeepTop.id,
                       blooms_id: cq.blooms_id,
                       difficulty_level: cq.difficulty_level,
@@ -279,6 +278,8 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
           }
         }
       }
+
+      await setSequences(this.context.localDataSource);
 
       this.logger.log(
         `Curriculum pull completed: ${result.processedRecords} records processed`,

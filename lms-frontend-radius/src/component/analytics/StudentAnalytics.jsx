@@ -9,6 +9,7 @@ import {
 import styled from "./StudentAnalytics.module.css";
 import { useEffect, useState } from "react";
 import theme from "../../theme";
+import { getSubjectImage } from "../../utils/getSubjectImage";
 import maths from "../../../src/assets/palio/maths.png";
 import science from "../../../src/assets/palio/science.png";
 import chemistry from "../../../src/assets/palio/chemistry.png";
@@ -482,6 +483,15 @@ export default function StudentAnalytics() {
                                   <Box>
                                     <img
                                       src={chemistry}
+                                      alt="img"
+                                      className={styled.course_image}
+                                      style={{ borderRadius: "10px" }}
+                                    />
+                                  </Box>
+                                ) : getSubjectImage(subject?.name) ? (
+                                  <Box>
+                                    <img
+                                      src={getSubjectImage(subject?.name)}
                                       alt="img"
                                       className={styled.course_image}
                                       style={{ borderRadius: "10px" }}

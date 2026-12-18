@@ -15,6 +15,7 @@ const AdminUsersTableComponent = ({ adminUsersData, isLoading }) => {
       <Table sx={{ minWidth: 650 }} aria-label="admin users table">
         <TableHead>
           <TableRow sx={{bgcolor: blue[200]}}>
+            <TableCell>Login ID</TableCell>
             <TableCell>Email / Username</TableCell>
             <TableCell>First Name</TableCell>
             <TableCell>Last Name</TableCell>
@@ -33,6 +34,7 @@ const AdminUsersTableComponent = ({ adminUsersData, isLoading }) => {
           )}
           {adminUsersData.map((user) => (
             <TableRow key={user.id} sx={{ '&:last-child td, &:last-child th': { border: 0 } }}>
+              <TableCell>{user.login_id || '-'}</TableCell>
               <TableCell component="th" scope="row">{user.email}</TableCell>
               <TableCell>{user.first_name}</TableCell>
               <TableCell>{user.last_name}</TableCell>

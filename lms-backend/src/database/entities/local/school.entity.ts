@@ -17,6 +17,10 @@ export class School {
   @Column()
   name: string;
 
+  @Field({ nullable: true })
+  @Column({ unique: true, nullable: true })
+  school_code?: string;
+
   @Field()
   @Column({ type: 'varchar', default: 'pending' })
   sync_status: string;

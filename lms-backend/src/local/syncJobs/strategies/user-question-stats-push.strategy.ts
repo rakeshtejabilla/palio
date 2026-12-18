@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { BaseSyncStrategy, PushResult } from './base-sync-strategy';
+import { BaseSyncStrategy, PushResult, sentVersion } from './base-sync-strategy';
 import { LocalUserQuestionStats } from '../../../database/entities/local/user-question-stats.entity';
 import { User as LocalUser } from '../../../database/entities/local/user.entity';
 
@@ -147,8 +147,8 @@ export class UserQuestionStatsPushStrategy extends BaseSyncStrategy {
         for (const item of slice) {
           if (!failedIds.has(item.entity.id)) {
             await localStatsRepo.update(
-              { id: item.entity.id },
-              { sync_status: 'synced' },
+              sentVersion(item.entity.id, item.entity.updated_at),
+              { sync_status: 'synced', updated_at: () => 'updated_at' },
             );
           }
         }

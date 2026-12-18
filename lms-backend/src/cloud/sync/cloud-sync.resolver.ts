@@ -14,6 +14,7 @@ import {
   PullUserBatchEnrollmentsResponse,
   PullUserClassEnrollmentsResponse,
   PullUserQuestionStatsResponse,
+  PulledRecordInput,
   PushUserRecord,
   PushBatchRecord,
   PushUserBatchEnrollmentRecord,
@@ -146,6 +147,23 @@ export class CloudSyncResolver {
     return this.syncService.pullUserQuestionStats(req.user.school_id, hasLocalStats, lastPullAt);
   }
 
+  @Mutation(() => Int, { name: 'syncAcknowledgePull' })
+  @NetworkAccess(NetworkMode.ONLINE)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin', 'superadmin')
+  async syncAcknowledgePull(
+    @Context('req') req: any,
+    @Args('entity') entity: string,
+    @Args('records', { type: () => [PulledRecordInput] })
+    records: PulledRecordInput[],
+  ): Promise<number> {
+    return this.syncService.acknowledgePull(
+      req.user.school_id,
+      entity,
+      records,
+    );
+  }
+
   // ═══════════════════════════ PUSH mutations ══════════════════════════════════
 
   @Mutation(() => SyncPushResponse, { name: 'syncPushUsers' })
@@ -156,6 +174,7 @@ export class CloudSyncResolver {
     @Context('req') req: any,
     @Args('records', { type: () => [PushUserRecord] }) records: PushUserRecord[],
   ): Promise<SyncPushResponse> {
+    await this.syncService.assertAcceptsLocalData(req.user.school_id);
     return this.syncService.pushUsers(req.user.school_id, records);
   }
 
@@ -167,6 +186,7 @@ export class CloudSyncResolver {
     @Context('req') req: any,
     @Args('records', { type: () => [PushBatchRecord] }) records: PushBatchRecord[],
   ): Promise<SyncPushResponse> {
+    await this.syncService.assertAcceptsLocalData(req.user.school_id);
     return this.syncService.pushBatches(req.user.school_id, records);
   }
 
@@ -178,6 +198,7 @@ export class CloudSyncResolver {
     @Context('req') req: any,
     @Args('records', { type: () => [PushUserBatchEnrollmentRecord] }) records: PushUserBatchEnrollmentRecord[],
   ): Promise<SyncPushResponse> {
+    await this.syncService.assertAcceptsLocalData(req.user.school_id);
     return this.syncService.pushUserBatchEnrollments(req.user.school_id, records);
   }
 
@@ -189,6 +210,7 @@ export class CloudSyncResolver {
     @Context('req') req: any,
     @Args('records', { type: () => [PushUserClassEnrollmentRecord] }) records: PushUserClassEnrollmentRecord[],
   ): Promise<SyncPushResponse> {
+    await this.syncService.assertAcceptsLocalData(req.user.school_id);
     return this.syncService.pushUserClassEnrollments(req.user.school_id, records);
   }
 
@@ -199,12 +221,15 @@ export class CloudSyncResolver {
   async syncPushUserQuestionStats(
     @Context('req') req: any,
     @Args('records', { type: () => [PushUserQuestionStatRecord] }) records: PushUserQuestionStatRecord[],
+    // Local servers from before automatic push do not send this
+    @Args('analyse', { defaultValue: true }) analyse: boolean,
   ): Promise<PushQuestionStatsAndTriggerResponse> {
+    await this.syncService.assertAcceptsLocalData(req.user.school_id);
     const result = await this.syncService.pushUserQuestionStats(req.user.school_id, records);
 
     let llmTriggered = false;
     let llmJobsQueued = 0;
-    if (result.pushedIds.length > 0) {
+    if (analyse && result.pushedIds.length > 0) {
       try {
         const llmResult = await this.llmTrigger.triggerAnalysisJobs({
           schoolId: req.user.school_id,
@@ -235,6 +260,7 @@ export class CloudSyncResolver {
     @Context('req') req: any,
     @Args('universalId') universalId: string,
   ): Promise<SyncPushResponse> {
+    await this.syncService.assertAcceptsLocalData(req.user.school_id);
     return this.syncService.deleteCloudUser(universalId, req.user.school_id);
   }
 }

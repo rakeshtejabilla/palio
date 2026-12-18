@@ -17,6 +17,7 @@ export const getCloudSubjectsQuery = (classId) => `
       id: subject_id
       class_id
       name
+      pdf_url
       class {
         id: class_id
         name

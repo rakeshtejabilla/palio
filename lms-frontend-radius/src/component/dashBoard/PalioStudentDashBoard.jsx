@@ -34,7 +34,11 @@ import { getAllSubTopicsByTopicIDApi } from "../../service/services/localSubTopi
 import { getAllDeepTopicsBySubTopicIdApi } from "../../service/services/localDeepTopicsPalioManagementApi";
 import { getCurrentUser } from "../../utils/getCurrentUser";
 
+import ViewOnlyInfo from "../cloudComponents/ViewOnlyInfo";
+import { useSchoolStatus } from "../../hooks/useSchoolStatus";
+
 export default function PalioStudentDashBoard() {
+  const { viewOnly, showViewOnlyInfo } = useSchoolStatus();
   const navigate = useNavigate();
 
   const currentUser = getCurrentUser();
@@ -58,6 +62,9 @@ export default function PalioStudentDashBoard() {
   const [topicsData, setTopicsData] = useState("");
   const [subTopicsData, setSubTopicsData] = useState("");
   const [deepTopicsData, setDeepTopicsData] = useState("");
+  // Study PDF of the open subject; shown below the deep topics on "Learn"
+  const [subjectPdf, setSubjectPdf] = useState(null);
+  const [showPdf, setShowPdf] = useState(false);
 
   const [dataSelectedTopicId, setDataSelectedTopicId] = useState("");
 
@@ -216,11 +223,32 @@ export default function PalioStudentDashBoard() {
   //   chemistry: "#E1BEE7",
   // };
 
+  const pdfUrl = subjectPdf
+    ? /^https?:\/\//.test(subjectPdf)
+      ? subjectPdf
+      : `${import.meta.env.VITE_LLM_BACKEND_FETCH_BASE_URL || "http://localhost:3502"}${subjectPdf}`
+    : "";
+
+  const openPdf = () => {
+    setShowPdf(true);
+    // Bring the PDF (shown below the deep topics) into view
+    setTimeout(() => {
+      document
+        .getElementById("subject-pdf-viewer")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 100);
+  };
+
   const handleOpenPalioSubjects = (topic_id, subject_id, subjectName, className) => {
     // setDataSelectedSubjectId(subject_id);
     // console.log(subject_id);
     // console.log(topic_id, subject_id, subjectName);
     getAllSubjectTopicsData(subject_id);
+    const opened = subjectsData?.data?.getAllSubjects?.find(
+      (s) => String(s.subject_id) === String(subject_id)
+    );
+    setSubjectPdf(opened?.pdf_url || null);
+    setShowPdf(false);
     const fullDisplayName = className ? `${className} - ${subjectName}` : subjectName;
     setSelectedSubName(fullDisplayName);
     setSelectedSubBtn(false);
@@ -357,6 +385,7 @@ export default function PalioStudentDashBoard() {
 
   return (
     <Box id="dashboard">
+      {showViewOnlyInfo && <ViewOnlyInfo />}
       {selectedSubBtn && (
         <div
           className={styled.dashboard_content_mgmnt_conatiner}
@@ -1103,11 +1132,33 @@ export default function PalioStudentDashBoard() {
                                 >
                                   {deepTopic.name}
                                 </Typography>
-                                <Box display="flex" justifyContent="center">
+                                <Box display="flex" justifyContent="center" gap={1}>
+                                  <Tooltip
+                                    title={subjectPdf ? "" : "No study PDF for this subject yet"}
+                                    arrow
+                                  >
+                                    <span style={{ flex: 1, display: "flex" }}>
+                                      <Button
+                                        variant="outlined"
+                                        sx={{ borderRadius: "4px", width: "100%" }}
+                                        disabled={!subjectPdf}
+                                        onClick={openPdf}
+                                      >
+                                        <Typography
+                                          textTransform="none"
+                                          fontWeight="600"
+                                          fontSize="14px"
+                                        >
+                                          Learn
+                                        </Typography>
+                                      </Button>
+                                    </span>
+                                  </Tooltip>
                                   <Button
                                     className="open-button"
                                     variant="outlined"
-                                    sx={{ borderRadius: "4px", width: "100%" }}
+                                    sx={{ borderRadius: "4px", flex: 1 }}
+                                    disabled={viewOnly}
                                     onClick={() =>
                                       handleStartPracticeBtn(deepTopic)
                                     }
@@ -1144,6 +1195,55 @@ export default function PalioStudentDashBoard() {
                       </Box>
                     )}
                   </motion.div>
+                  {showPdf && subjectPdf && (
+                    <Box
+                      id="subject-pdf-viewer"
+                      sx={{
+                        mt: 3,
+                        width: "100%",
+                        backgroundColor: "#fff",
+                        borderRadius: "8px",
+                        boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
+                        overflow: "hidden",
+                      }}
+                    >
+                      <Box
+                        display="flex"
+                        alignItems="center"
+                        justifyContent="space-between"
+                        px={2}
+                        py={1}
+                        borderBottom="1px solid #e5e7eb"
+                      >
+                        <Typography fontWeight="600" fontSize="15px">
+                          {selectedSubName} — Study material
+                        </Typography>
+                        <Box display="flex" gap={1}>
+                          <Button
+                            size="small"
+                            href={pdfUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            sx={{ textTransform: "none" }}
+                          >
+                            Open in new tab
+                          </Button>
+                          <Button
+                            size="small"
+                            onClick={() => setShowPdf(false)}
+                            sx={{ textTransform: "none" }}
+                          >
+                            Close
+                          </Button>
+                        </Box>
+                      </Box>
+                      <iframe
+                        title={`${selectedSubName} PDF`}
+                        src={pdfUrl}
+                        style={{ width: "100%", height: "80vh", border: 0, display: "block" }}
+                      />
+                    </Box>
+                  )}
                 </Grid2>
               )}
             </Box>

@@ -150,7 +150,7 @@ export const getStdAssignedClassQuery = () => {
 export const createBatchQuery = (batch_name) => {
   return `
          mutation {
-  createBatch(name:  "${batch_name}") {
+  createBatch(name: ${JSON.stringify(batch_name)}) {
     id
     name
     created_at
@@ -159,6 +159,32 @@ export const createBatchQuery = (batch_name) => {
 `;
 };
 
+
+export const updateBatchQuery = (id, name) => `
+  mutation {
+    updateBatch(id: ${JSON.stringify(id)}, name: ${JSON.stringify(name)}) { id name }
+  }
+`;
+
+export const promoteBatchQuery = (input) => `
+  mutation {
+    promoteBatch(input: {
+      from_batch_id: ${JSON.stringify(input.from_batch_id)}
+      from_academic_year: ${JSON.stringify(input.from_academic_year)}
+      ${input.to_batch_id ? `to_batch_id: ${JSON.stringify(input.to_batch_id)}` : `to_batch_name: ${JSON.stringify(input.to_batch_name)}`}
+      to_academic_year: ${JSON.stringify(input.to_academic_year)}
+      ${input.class_id ? `class_id: ${Number(input.class_id)}` : ""}
+      ${input.user_ids?.length ? `user_ids: ${JSON.stringify(input.user_ids)}` : ""}
+      end_old_classes: ${input.end_old_classes ? "true" : "false"}
+    }) { batch_id batch_name moved already_there content_copied left_behind }
+  }
+`;
+
+export const deleteBatchQuery = (id) => `
+  mutation {
+    deleteBatch(id: ${JSON.stringify(id)})
+  }
+`;
 
 export const  getAllBatchestoAdminQuery = () =>{
     return`
@@ -191,6 +217,8 @@ export const getBatchUsersQuery = (batchId, academicYears = null) => {
       getBatchUsers(batchId: "${batchId}"${academicYearsFilter ? `, ${academicYearsFilter}` : ''}) {
         userId
         email
+        loginId
+        role
         firstName
         lastName
         enrollmentId

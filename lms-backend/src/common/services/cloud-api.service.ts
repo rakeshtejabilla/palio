@@ -28,6 +28,18 @@ export interface PushQuestionStatsApiResult extends SyncPushApiResult {
   llmJobsQueued?: number;
 }
 
+export type PulledEntity =
+  | 'USERS'
+  | 'BATCHES'
+  | 'USER_BATCH_ENROLLMENTS'
+  | 'USER_CLASS_ENROLLMENTS'
+  | 'USER_QUESTION_STATS';
+
+export interface PulledRecord {
+  id: string; // universal_id for USERS
+  updated_at: string | Date;
+}
+
 /**
  * CloudAPIService - Makes HTTP GraphQL calls to cloud server
  * Uses authenticated local user's JWT token for authorization
@@ -37,6 +49,72 @@ export class CloudAPIService {
   private readonly logger = new Logger(CloudAPIService.name);
 
   constructor(private config: CloudAPIConfig) {}
+
+  // ─── Pull/Push requested on the cloud site ──────────────────────────────────
+
+  async claimSyncRequests(): Promise<
+    Array<{ id: string; direction: any; entities: any[] }>
+  > {
+    const res = await this.makeGraphQLRequest(
+      `mutation { claimSyncRequests { id direction entities } }`,
+    );
+    return res.data.claimSyncRequests;
+  }
+
+  async completeSyncRequest(
+    id: string,
+    success: boolean,
+    errorMessage?: string,
+  ): Promise<void> {
+    await this.makeGraphQLRequest(
+      `mutation ($id: String!, $success: Boolean!, $errorMessage: String) {
+        completeSyncRequest(id: $id, success: $success, errorMessage: $errorMessage)
+      }`,
+      { id, success, errorMessage },
+    );
+  }
+
+  /** Mode of this school, and whether the cloud has data to pull */
+  async getSchoolState(): Promise<{
+    cloud_only: boolean;
+    has_changes: boolean;
+  }> {
+    const res = await this.makeGraphQLRequest(
+      `query { syncGetSchoolState { cloud_only has_changes } }`,
+    );
+    return res.data.syncGetSchoolState;
+  }
+
+  /** Analyses all answers on the cloud that still need it; returns how many */
+  async startAnalysis(): Promise<number> {
+    const res = await this.makeGraphQLRequest(
+      `mutation { syncStartAnalysis }`,
+    );
+    return res.data.syncStartAnalysis;
+  }
+
+  /** Tells the cloud when this school last pushed (shown to the super admin) */
+  async reportPushFinished(errorMessage?: string): Promise<void> {
+    await this.makeGraphQLRequest(
+      `mutation ($errorMessage: String) {
+        syncReportPushFinished(errorMessage: $errorMessage)
+      }`,
+      { errorMessage },
+    );
+  }
+
+  /** Confirms that pulled records are stored, so the cloud stops sending them */
+  async acknowledgePull(
+    entity: PulledEntity,
+    records: PulledRecord[],
+  ): Promise<void> {
+    await this.makeGraphQLRequest(
+      `mutation ($entity: String!, $records: [PulledRecordInput!]!) {
+        syncAcknowledgePull(entity: $entity, records: $records)
+      }`,
+      { entity, records },
+    );
+  }
 
   // ─── PULL queries ───────────────────────────────────────────────────────────
 
@@ -57,6 +135,7 @@ export class CloudAPIService {
           school {
             id
             name
+            school_code
             sync_status
             created_at
             updated_at
@@ -81,9 +160,11 @@ export class CloudAPIService {
           users {
             cloud_id
             universal_id
+            login_id
             email
             first_name
             last_name
+            phone_number
             password
             is_active
             is_verified
@@ -151,6 +232,7 @@ export class CloudAPIService {
           subjects {
             id
             name
+            pdf_url
             class_id
             class {
               id
@@ -204,6 +286,7 @@ export class CloudAPIService {
             sync_status
             created_at
             updated_at
+            deleted_at
           }
         }
       }
@@ -424,7 +507,7 @@ export class CloudAPIService {
   ): Promise<PushQuestionStatsApiResult> {
     const query = `
       mutation SyncPushUserQuestionStats($records: [PushUserQuestionStatRecord!]!) {
-        syncPushUserQuestionStats(records: $records) {
+        syncPushUserQuestionStats(records: $records, analyse: false) {
           success
           processedCount
           failedCount

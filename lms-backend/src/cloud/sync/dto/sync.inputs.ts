@@ -22,6 +22,15 @@ export class SyncPushResponse {
   message?: string;
 }
 
+@InputType()
+export class PulledRecordInput {
+  @Field()
+  id: string; // universal_id for USERS
+
+  @Field()
+  updated_at: Date;
+}
+
 // ─── School pull ───────────────────────────────────────────────────────────────
 
 @ObjectType()
@@ -31,6 +40,9 @@ export class CloudSchoolPayload {
 
   @Field()
   name: string;
+
+  @Field({ nullable: true })
+  school_code?: string;
 
   @Field({ nullable: true })
   sync_status?: string;
@@ -58,6 +70,9 @@ export class PushUserRecord {
   @Field()
   universal_id: string;
 
+  @Field({ nullable: true })
+  login_id?: string;
+
   @Field()
   email: string;
 
@@ -66,6 +81,9 @@ export class PushUserRecord {
 
   @Field({ nullable: true })
   last_name?: string;
+
+  @Field({ nullable: true })
+  phone_number?: string;
 
   @Field({ nullable: true })
   password?: string;
@@ -97,6 +115,9 @@ export class CloudUserPayload {
   @Field()
   universal_id: string;
 
+  @Field({ nullable: true })
+  login_id?: string;
+
   @Field()
   email: string;
 
@@ -105,6 +126,9 @@ export class CloudUserPayload {
 
   @Field({ nullable: true })
   last_name?: string;
+
+  @Field({ nullable: true })
+  phone_number?: string;
 
   @Field({ nullable: true })
   password?: string;
@@ -164,6 +188,9 @@ export class PushBatchRecord {
 
   @Field({ nullable: true })
   created_at?: Date;
+
+  @Field({ nullable: true })
+  deleted_at?: Date;
 }
 
 // ─── User Batch Enrollment push ────────────────────────────────────────────────
@@ -469,6 +496,9 @@ export class CloudSubjectPayload {
   name: string;
 
   @Field({ nullable: true })
+  pdf_url?: string;
+
+  @Field({ nullable: true })
   class_id?: number;
 
   @Field(() => CloudClassPayload, { nullable: true })
@@ -517,6 +547,9 @@ export class CloudBatchPayload {
 
   @Field({ nullable: true })
   updated_at?: Date;
+
+  @Field({ nullable: true })
+  deleted_at?: Date;
 }
 
 @ObjectType()

@@ -129,4 +129,66 @@ export class CloudFileUploadController {
       deep_topic_id: numericId,
     };
   }
+
+  /** Study PDF for a subject; a re-upload replaces the old file */
+  @Post('upload-subject-pdf')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('superadmin')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 200 * 1024 * 1024 } }))
+  async uploadSubjectPdf(
+    @UploadedFile() file: Express.Multer.File,
+    @Body('subject_id') subjectId: string,
+  ): Promise<any> {
+    const id = parseInt(subjectId, 10);
+    if (!id) throw new BadRequestException('subject_id is required');
+    if (!file) throw new BadRequestException('File is required');
+    const isPdf =
+      path.extname(file.originalname || '').toLowerCase() === '.pdf' &&
+      file.buffer.subarray(0, 5).toString() === '%PDF-';
+    if (!isPdf) throw new BadRequestException('Please choose a PDF file.');
+
+    const subject = await this.curriculumService.findSubjectById(id);
+    if (!subject) throw new BadRequestException('Subject not found');
+
+    const dir = path.join(uploadsBaseDir, 'subject-pdfs');
+    fs.mkdirSync(dir, { recursive: true });
+    const safeName =
+      (subject.name || 'subject')
+        .trim()
+        .replace(/[^a-zA-Z0-9-]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 80) || 'subject';
+    // Timestamp makes a re-upload a new URL (files are cached for a year)
+    const fileName = `${safeName}_${id}_${Date.now()}.pdf`;
+    fs.writeFileSync(path.join(dir, fileName), file.buffer);
+    removeUpload(subject.pdf_url);
+
+    const pdfUrl = `/uploads/subject-pdfs/${fileName}`;
+    await this.curriculumService.updateSubjectPdf(id, pdfUrl);
+    return { success: true, subject_id: id, pdf_url: pdfUrl };
+  }
+
+  @Post('delete-subject-pdf')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('superadmin')
+  async deleteSubjectPdf(@Body('subject_id') subjectId: string): Promise<any> {
+    const id = parseInt(subjectId, 10);
+    if (!id) throw new BadRequestException('subject_id is required');
+    const subject = await this.curriculumService.findSubjectById(id);
+    if (!subject) throw new BadRequestException('Subject not found');
+    removeUpload(subject.pdf_url);
+    await this.curriculumService.updateSubjectPdf(id, null);
+    return { success: true, subject_id: id };
+  }
+}
+
+/** Deletes an uploaded file given its /uploads/... URL (ignores errors) */
+function removeUpload(url?: string | null) {
+  if (!url?.startsWith('/uploads/')) return;
+  const rel = path.normalize(url.replace(/^\/uploads\//, '')).replace(/^(\.\.[/\\])+/, '');
+  try {
+    fs.rmSync(path.join(uploadsBaseDir, rel), { force: true });
+  } catch {
+    /* the link is cleared anyway */
+  }
 }

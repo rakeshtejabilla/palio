@@ -1,12 +1,14 @@
 import {
   Injectable,
+  BadRequestException,
   ForbiddenException,
   NotFoundException,
   ConflictException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, IsNull, Not, Repository } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
+import { deletedBatchName } from '../../common/utils/deleted-batch.util';
 import { Batch } from '../../database/entities/local/batch.entity';
 import { School } from '../../database/entities/local/school.entity';
 import { LocalUserClassEnrollment } from '../../database/entities/local/user-class-enrollment.entity';
@@ -14,6 +16,18 @@ import { LocalUserBatchEnrollment } from '../../database/entities/local/user-bat
 import { AuthenticatedUser } from '../../common/types';
 import { UserBatchEnrollmentService } from '../user/user-batch-enrollment.service';
 import { LocalAcademicYearDto } from './types/academic-year.dto';
+import { Class } from '../../database/entities/local/class.entity';
+import { User } from '../../database/entities/local/user.entity';
+import {
+  BATCH_CONTENT_SQL,
+  checkPromoteInput,
+  noClassMessage,
+  pathKey,
+  pickSelected,
+  PromoteBatchInput,
+  PromoteBatchResult,
+  PromoteContentPath,
+} from './types/promote-batch.type';
 
 @Injectable()
 export class BatchService {
@@ -119,6 +133,11 @@ export class BatchService {
       throw new ForbiddenException('Only admins can update batches.');
     }
 
+    if (data.name !== undefined && data.name !== null) {
+      data.name = data.name.trim();
+      if (!data.name) throw new BadRequestException('Batch name is required.');
+    }
+
     // Check if we're updating the name and if it conflicts with existing batches
     if (data.name && data.name !== batch.name) {
       const existingBatch = await this.batchRepository.findOne({
@@ -138,6 +157,7 @@ export class BatchService {
     await this.batchRepository.update(id, {
       ...data,
       sync_status: 'pending', // Mark as pending for synchronization after update
+      updated_at: new Date(),
     });
     return this.findById(id, user);
   }
@@ -150,8 +170,202 @@ export class BatchService {
     if (user.role !== 'admin') {
       throw new ForbiddenException('Only admins can delete batches.');
     }
-    await this.batchRepository.softDelete(id);
+    // Students keep their account and results, they only leave the batch
+    const now = new Date();
+    await this.batchRepository.manager.transaction(async (em) => {
+      await em.update(
+        LocalUserBatchEnrollment,
+        { batch_id: id, deleted_at: IsNull() },
+        { deleted_at: now, updated_at: now },
+      );
+      await em.update(Batch, id, {
+        name: deletedBatchName(batch),
+        deleted_at: now,
+        updated_at: now,
+        sync_status: 'pending',
+      });
+    });
     return true;
+  }
+
+  /**
+   * Moves the selected active students of a batch + academic year into
+   * another batch and year. Their old place is marked completed (kept as
+   * history, hidden from lists); accounts, login IDs and results are not
+   * touched. Joining a year that already has students gives them the same
+   * content as those students.
+   */
+  async promoteBatch(
+    input: PromoteBatchInput,
+    user: AuthenticatedUser,
+  ): Promise<PromoteBatchResult> {
+    if (user.role !== 'admin') {
+      throw new ForbiddenException('Only admins can promote batches.');
+    }
+    let newName: string | undefined;
+    try {
+      newName = checkPromoteInput(input);
+    } catch (err) {
+      throw new BadRequestException(err.message);
+    }
+    const from = await this.batchRepository.findOne({
+      where: { id: input.from_batch_id, school: { id: user.school_id } },
+    });
+    if (!from) throw new NotFoundException('Batch not found.');
+
+    return this.batchRepository.manager.transaction(async (em) => {
+      const cls = input.class_id
+        ? await em.findOne(Class, {
+            where: { id: input.class_id, school: { id: user.school_id } },
+          })
+        : null;
+      if (input.class_id && !cls) {
+        throw new BadRequestException('Class not found in this school.');
+      }
+
+      const old = await em.find(LocalUserBatchEnrollment, {
+        where: {
+          batch: { id: from.id },
+          academic_year: input.from_academic_year,
+          status: 'active',
+        },
+        relations: ['user', 'user.role'],
+      });
+      const all = old.filter((e) => e.user?.role?.name === 'student');
+      let students: LocalUserBatchEnrollment[];
+      try {
+        students = pickSelected(all, (e) => e.user.id, input.user_ids);
+      } catch (err) {
+        throw new BadRequestException(err.message);
+      }
+      if (!students.length) {
+        throw new BadRequestException(
+          `No active students in '${from.name}' for ${input.from_academic_year}.`,
+        );
+      }
+
+      // Target batch: an existing one of this school or a new one
+      let to: Batch | null;
+      if (newName) {
+        if (await em.findOne(Batch, { where: { name: newName, school: { id: user.school_id } } })) {
+          throw new ConflictException(
+            `Batch with name '${newName}' already exists. Choose it from the list instead.`,
+          );
+        }
+        const school = await em.findOne(School, { where: { id: user.school_id } });
+        to = await em.save(
+          em.create(Batch, {
+            name: newName,
+            school,
+            school_id: school.id,
+            universal_id: uuidv4(),
+            sync_status: 'pending',
+          }),
+        );
+      } else {
+        to = await em.findOne(Batch, {
+          where: { id: input.to_batch_id, school: { id: user.school_id } },
+        });
+        if (!to) throw new NotFoundException('New batch not found.');
+      }
+
+      const userIds = students.map((e) => e.user.id);
+      // What the students already in the target batch and year study
+      const shared: PromoteContentPath[] = newName
+        ? []
+        : await em.query(BATCH_CONTENT_SQL, [to.id, input.to_academic_year, userIds]);
+      const paths: PromoteContentPath[] = [...shared];
+      if (cls && !paths.some((p) => p.class_id === cls.id)) {
+        paths.unshift({
+          class_id: cls.id,
+          subject_id: null,
+          topic_id: null,
+          sub_topic_id: null,
+          deep_topic_id: null,
+        });
+      }
+
+      if (!paths.length) throw new BadRequestException(noClassMessage(newName, to.name, input.to_academic_year));
+
+      const already = new Set(
+        (
+          await em.find(LocalUserBatchEnrollment, {
+            where: { batch: { id: to.id }, user: { id: In(userIds) }, status: 'active' },
+            relations: ['user'],
+          })
+        ).map((e) => e.user.id),
+      );
+
+      const now = new Date();
+      await em.update(
+        LocalUserBatchEnrollment,
+        { id: In(students.map((e) => e.id)) },
+        { status: 'completed', completed_at: now, sync_status: 'pending', updated_at: now },
+      );
+      for (const e of students) {
+        if (already.has(e.user.id)) continue;
+        await this.userBatchEnrollmentService.createEnrollmentWithTransaction(
+          { user_id: e.user.id, batch_id: to.id, academic_year: input.to_academic_year },
+          user,
+          em,
+        );
+      }
+
+      // Classes: end the old ones (results stay), keep the new year's ones
+      if (input.end_old_classes) {
+        const keep = [...new Set(paths.map((p) => p.class_id))];
+        await em.update(
+          LocalUserClassEnrollment,
+          {
+            user_id: In(userIds),
+            is_current: true,
+            ...(keep.length ? { class_id: Not(In(keep)) } : {}),
+          },
+          { is_current: false, end_date: now, sync_status: 'pending', updated_at: now },
+        );
+      }
+      if (paths.length) {
+        const current = await em.find(LocalUserClassEnrollment, {
+          where: { user_id: In(userIds), is_current: true },
+        });
+        const have = new Set(current.map((c) => `${c.user_id}|${pathKey(c)}`));
+        const users = await em.find(User, { where: { id: In(userIds) } });
+        const rows = [];
+        for (const u of users) {
+          for (const p of paths) {
+            const k = `${u.id}|${pathKey(p)}`;
+            if (have.has(k)) continue;
+            have.add(k);
+            rows.push(
+              em.create(LocalUserClassEnrollment, {
+                universal_id: u.universal_id,
+                user_id: u.id,
+                school_id: user.school_id,
+                class_id: p.class_id,
+                subject_id: p.subject_id,
+                topic_id: p.topic_id,
+                sub_topic_id: p.sub_topic_id,
+                deep_topic_id: p.deep_topic_id,
+                is_current: true,
+                sync_status: 'pending',
+              }),
+            );
+          }
+        }
+        for (let i = 0; i < rows.length; i += 500) {
+          await em.save(rows.slice(i, i + 500));
+        }
+      }
+
+      return {
+        batch_id: to.id,
+        batch_name: to.name,
+        moved: students.length - already.size,
+        already_there: already.size,
+        content_copied: shared.length,
+        left_behind: all.length - students.length,
+      };
+    });
   }
 
   /**
@@ -174,9 +388,13 @@ export class BatchService {
       user,
     );
 
-    // Extract unique academic years
+    // Years that still have active members; finished (promoted) years are hidden
     const academicYears = [
-      ...new Set(enrollments.map((enrollment) => enrollment.academic_year)),
+      ...new Set(
+        enrollments
+          .filter((enrollment) => enrollment.status === 'active')
+          .map((enrollment) => enrollment.academic_year),
+      ),
     ].sort();
 
     return academicYears;
@@ -198,11 +416,13 @@ export class BatchService {
       .addSelect('batch.name', 'batch_name')
       .groupBy('enrollment.batch_id')
       .addGroupBy('enrollment.academic_year')
-      .addGroupBy('batch.name');
+      .addGroupBy('batch.name')
+      // Only years that still have active members
+      .where(`enrollment.status = 'active'`);
 
     // Apply school filter if user is provided and not admin
     if (user && user.role !== 'admin' && user.school_id) {
-      query = query.where('enrollment.school_id = :schoolId', {
+      query = query.andWhere('enrollment.school_id = :schoolId', {
         schoolId: user.school_id,
       });
     }
@@ -216,7 +436,7 @@ export class BatchService {
       if (user && user.role !== 'admin' && user.school_id) {
         query = query.andWhere('enrollment.batch_id IN (:...batchIds)', { batchIds });
       } else {
-        query = query.where('enrollment.batch_id IN (:...batchIds)', { batchIds });
+        query = query.andWhere('enrollment.batch_id IN (:...batchIds)', { batchIds });
       }
     }
 
@@ -269,6 +489,8 @@ export class BatchService {
       // User details
       userId: enrollment.user?.id || '',
       email: enrollment.user?.email || '',
+      loginId: enrollment.user?.login_id || null,
+      role: enrollment.user?.role?.name || null,
       firstName: enrollment.user?.first_name || '',
       lastName: enrollment.user?.last_name || '',
       // Enrollment details

@@ -19,11 +19,28 @@ import {
   Add as AddIcon,
   Check as CheckIcon,
   Close as CloseIcon,
+  Download as DownloadIcon,
 } from "@mui/icons-material";
 import { uploadStudentsCsvApi, createStudentsApi } from "../../service/services/localUserApi";
 import { getAllClassesApi } from "../../service/services/localClassesPalioManagementApi";
 import { getBatchAcademicYearsApi } from "../../service/services/palioManagementApi";
 import CsvUploadResultsDialog from "./CsvUploadResultsDialog";
+
+// Column names the CSV upload expects. No sample row, so nobody enrolls a made-up student by mistake.
+const TEMPLATE_COLUMNS = ["email", "first_name", "last_name", "password", "phone_number"];
+
+const downloadTemplate = () => {
+  const url = URL.createObjectURL(
+    new Blob([TEMPLATE_COLUMNS.join(",") + "\r\n"], { type: "text/csv" })
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "students_template.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+};
 
 const EnrollmentDialog = ({ 
   open, 
@@ -124,6 +141,8 @@ const EnrollmentDialog = ({
   // CSV file handlers
   const handleFileSelect = (event) => {
     const file = event.target.files[0];
+    // Lets the same file be chosen again after it was corrected
+    event.target.value = "";
     if (file) {
       if (file.type !== 'text/csv' && !file.name.endsWith('.csv')) {
         onShowMessage("Please select a valid CSV file", "error");
@@ -220,8 +239,16 @@ const EnrollmentDialog = ({
           onShowMessage(`Created ${successCount} students. ${failureCount} failed - review errors below.`, "warning");
         } else if (failureCount > 0) {
           // Complete failure - show error and keep dialog open
-          onShowMessage(`Failed to create ${failureCount} students - review errors below and retry.`, "error");
+          onShowMessage(`Failed to add ${failureCount} students - the reason is shown under each one.`, "error");
         }
+      } else {
+        // The whole request was refused, so there is no reason per student
+        const error = response.errors?.[0];
+        const reason = error?.extensions?.originalError?.message || error?.message;
+        onShowMessage(
+          [].concat(reason || "Failed to create students").join(", "),
+          "error"
+        );
       }
     } catch (error) {
       const errorMessage = error.response?.data?.message || error.message || "Failed to create students";
@@ -402,6 +429,19 @@ const EnrollmentDialog = ({
         </Box>
 
         <Box sx={{ mb: 3 }}>
+          <Button
+            variant="text"
+            startIcon={<DownloadIcon />}
+            onClick={downloadTemplate}
+            sx={{ textTransform: "none" }}
+          >
+            Download Template
+          </Button>
+          <Typography variant="caption" color="text.secondary" sx={{ mb: 2, display: 'block' }}>
+            Open it in Excel, add one student per row and save it as CSV. The
+            password needs at least 6 characters. The phone number is optional
+            (10 digits, without +91).
+          </Typography>
           <input
             accept=".csv"
             style={{ display: 'none' }}

@@ -538,6 +538,14 @@ function Routes() {
       ),
     },
     {
+      path: "/admin/user-details",
+      element: (
+        <RequireAuth>
+          <UserDetailsPage />
+        </RequireAuth>
+      ),
+    },
+    {
       path: "/teacher/user-details",
       element: (
         <TeacherRequireAuth>

@@ -136,7 +136,10 @@ const CsvUploadResultsDialog = ({
           
           {hasFailedRecordsInTable && (
             <Alert severity="warning" sx={{ mt: 2 }}>
-              {records.filter(record => failedEmails.includes(record.email)).length} student(s) failed to create. Remove failed records using the delete button, then try again.
+              {records.filter(record => failedEmails.includes(record.email)).length} student(s) could not be added. The reason is shown under each one.{" "}
+              {pendingRecords.length > 0
+                ? "The pending students are not added yet: remove the failed ones with the delete button, then try again."
+                : "Correct the file and upload it again."}
             </Alert>
           )}
         </Box>
@@ -296,6 +299,15 @@ const CsvUploadResultsDialog = ({
                             size="small"
                             icon={<ErrorIcon />}
                           />
+                        )}
+                        {isFailure && (
+                          <Typography
+                            variant="body2"
+                            color="error"
+                            sx={{ mt: 0.5, maxWidth: 340, overflowWrap: 'anywhere' }}
+                          >
+                            {result.error || 'The server did not give a reason.'}
+                          </Typography>
                         )}
                         {isPending && (
                           <Chip 

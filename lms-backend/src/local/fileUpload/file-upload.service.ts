@@ -30,6 +30,13 @@ export class FileUploadService {
     return decodeURIComponent(encoded);
   }
 
+  /** A name like '../../.env' would reach files outside the uploads folder */
+  private assertPlainName(filename: string): void {
+    if (!filename || filename === '..' || /[\\/\0]/.test(filename)) {
+      throw new NotFoundException('File not found');
+    }
+  }
+
   /**
    * Get base directory from action type
    */
@@ -322,6 +329,7 @@ export class FileUploadService {
     const directBasePath = path.join(uploadsBaseDir, baseDir);
 
     const decodedFilename = this.decodeFilename(filename);
+    this.assertPlainName(decodedFilename);
     let resolvedPath = path.join(deepTopicPath, decodedFilename);
 
     // If not in nested path, check direct base directory
@@ -380,6 +388,7 @@ export class FileUploadService {
       deepTopicId,
     );
 
+    this.assertPlainName(filename);
     // New structure: /uploads/{type}/{sub_topic_id}/{deep_topic_id}/{filename}
     const filePath = path.join(deepTopicPath, filename);
 

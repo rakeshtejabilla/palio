@@ -60,6 +60,10 @@ import { roleLocalUsersApi } from "../../service/services/localUserApi";
 // import { updateUserPasswordApi } from "../../service/services/userManagmentApi";
 import AssignSubjectDialog from "../dashBoard/assignDialogs/AssignSubjectDialog";
 
+/** Only the batch the student is in now; promoted (completed) places are history */
+const currentBatches = (row) =>
+  (row?.batchEnrollments || []).filter((be) => !be.status || be.status === "active");
+
 const style = {
   position: "absolute",
   top: "50%",
@@ -75,41 +79,49 @@ const style = {
 
 const columns = [
   {
-    width: 45,
+    width: 34,
+    label: "Login ID",
+    dataKey: "login_id",
+  },
+  {
+    width: 42,
     label: "Name",
     dataKey: "first_name",
   },
   {
-    width: 25,
+    width: 26,
     label: "Role",
     dataKey: "role",
   },
   {
-    width: 55,
+    width: 50,
     label: "Batch",
     dataKey: "batchEnrollments",
   },
   {
-    width: 55,
-    label: "Contact Details",
+    width: 58,
+    label: "Email",
+    dataKey: "email",
+  },
+  {
+    width: 44,
+    label: "Contact Number",
     dataKey: "phone_number",
   },
   {
-    width: 22,
+    width: 32,
     label: "Status",
     dataKey: "is_active",
   },
   {
-    width: 18,
+    width: 26,
     label: "Actions",
     dataKey: "",
   },
-  {
-    width: 18,
-    label: "Delete",
-    dataKey: "delete",
-  },
 ];
+
+// The teacher's list holds only students, so it shows their class instead
+const classColumn = { width: 34, label: "Class", dataKey: "class_names" };
 
 const VirtuosoTableComponents = {
   Scroller: React.forwardRef((props, ref) => (
@@ -118,7 +130,17 @@ const VirtuosoTableComponents = {
   Table: (props) => (
     <Table
       {...props}
-      sx={{ borderCollapse: "separate", tableLayout: "fixed" }}
+      sx={{
+        borderCollapse: "separate",
+        tableLayout: "fixed",
+        // Long text wraps inside its column, so the table always fits the page
+        "& .MuiTableCell-root": {
+          px: "8px",
+          whiteSpace: "normal",
+          overflowWrap: "break-word",
+        },
+        "& .MuiTableCell-root:first-of-type": { pl: "16px" },
+      }}
     />
   ),
   TableHead: React.forwardRef((props, ref) => (
@@ -135,7 +157,12 @@ export default function PalioUserMgmntTable({
   setUserData,
   fetchDataByRole,
   selectedRole,
+  viewOnly = false,
+  showClasses = false,
 }) {
+  const tableColumns = showClasses
+    ? columns.map((column) => (column.dataKey === "role" ? classColumn : column))
+    : columns;
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [openAssignCourse, setOpenAssignCourse] = useState(false);
@@ -705,8 +732,8 @@ export default function PalioUserMgmntTable({
   function fixedHeaderContent() {
     // Filter out Batch Enrollments column for teachers
     const filteredColumns = selectedRole === "Teacher" 
-      ? columns.filter(column => column.dataKey !== "batchEnrollments")
-      : columns;
+      ? tableColumns.filter(column => column.dataKey !== "batchEnrollments")
+      : tableColumns;
 
     return (
       <TableRow>
@@ -715,7 +742,7 @@ export default function PalioUserMgmntTable({
             key={column.dataKey}
             variant="head"
             align={
-              ["Status", "Actions", "Delete"].includes(column.label) ? "center" : "left"
+              ["Status", "Actions"].includes(column.label) ? "center" : "left"
             }
             style={{ width: column.width }}
             sx={{
@@ -753,8 +780,8 @@ export default function PalioUserMgmntTable({
   function rowContent(_index, row) {
     // Filter out Batch Enrollments column for teachers
     const filteredColumns = selectedRole === "Teacher" 
-      ? columns.filter(column => column.dataKey !== "batchEnrollments")
-      : columns;
+      ? tableColumns.filter(column => column.dataKey !== "batchEnrollments")
+      : tableColumns;
 
     return (
       <React.Fragment>
@@ -807,6 +834,7 @@ export default function PalioUserMgmntTable({
                             padding="4px"
                           >
                             <Button
+                              disabled={viewOnly}
                               onClick={() => handleOpen(row, popupState)}
                               sx={{ width: "160px" }}
                             >
@@ -833,6 +861,7 @@ export default function PalioUserMgmntTable({
                             </Button>
                             <Divider></Divider>
                             <Button
+                              disabled={viewOnly}
                               onClick={() => handleAssignSubject(row, popupState)}
                               sx={{ width: "160px" }}
                             >
@@ -855,8 +884,6 @@ export default function PalioUserMgmntTable({
                                 </Typography>
                               </Box>
                             </Button>
-                            <Divider></Divider>
-                           
                             {/* <Button
                               onClick={() =>
                                 handleAssignCourse(row, popupState)
@@ -886,6 +913,7 @@ export default function PalioUserMgmntTable({
                             </Button> */}
                             {/* {row.is_active ? (
                               <Button
+                                disabled={viewOnly}
                                 onClick={() =>
                                   handleInactiveBtn(row, popupState)
                                 }
@@ -914,6 +942,7 @@ export default function PalioUserMgmntTable({
                               </Button>
                             ) : (
                               <Button
+                                disabled={viewOnly}
                                 onClick={() =>
                                   handleActiveBtn(row, popupState)
                                 }
@@ -943,6 +972,7 @@ export default function PalioUserMgmntTable({
                             )}
                             <Divider></Divider>
                             <Button
+                              disabled={viewOnly}
                               onClick={() => handleOpenReset(row, popupState)}
                               sx={{ cursor: "pointer" }}
                             >
@@ -969,6 +999,7 @@ export default function PalioUserMgmntTable({
                             </Button>
                             <Divider></Divider>
                             <Button
+                              disabled={viewOnly}
                               onClick={() => handelDelete(row, popupState)}
                               // onClick={() => console.log("Delete user")}
                               sx={{ cursor: "pointer", width: "160px" }}
@@ -1026,7 +1057,9 @@ export default function PalioUserMgmntTable({
                       backgroundColor: "#4a90e2",
                       borderRadius: "4px",
                       paddingY: "3px",
-                      width: "120px",
+                      width: "100%",
+                      maxWidth: "100px",
+                      marginX: "auto",
                     }}
                     color="#ffffff"
                   >
@@ -1040,7 +1073,9 @@ export default function PalioUserMgmntTable({
                       backgroundColor: "#ed0202d8",
                       borderRadius: "4px",
                       paddingY: "3px",
-                      width: "120px",
+                      width: "100%",
+                      maxWidth: "100px",
+                      marginX: "auto",
                     }}
                     color="#ffffff"
                   >
@@ -1057,8 +1092,8 @@ export default function PalioUserMgmntTable({
               style={{ fontWeight: "500" }}
             >
               <Box sx={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                {row.batchEnrollments && row.batchEnrollments.length > 0 ? (
-                  row.batchEnrollments.map((enrollment, index) => (
+                {currentBatches(row).length > 0 ? (
+                  currentBatches(row).map((enrollment, index) => (
                     <Typography
                       key={index}
                       fontSize="13px"
@@ -1076,23 +1111,6 @@ export default function PalioUserMgmntTable({
                 )}
               </Box>
             </TableCell>
-          ) : column.dataKey === "delete" ? (
-            <TableCell
-              key={column.dataKey}
-              align={"center"}
-            >
-              <IconButton
-                size="small"
-                onClick={() => handleOpenDeleteDialog(row)}
-                sx={{
-                  color: "#d32f2f",
-                  "&:hover": { backgroundColor: "rgba(211, 47, 47, 0.08)" },
-                }}
-                title={`Delete ${(row.role?.name || row.role?.role_name || "").toLowerCase() === "teacher" ? "Teacher" : "Student"}`}
-              >
-                <DeleteOutlineIcon fontSize="small" />
-              </IconButton>
-            </TableCell>
           ) : (
             <TableCell
               className="wrapTextInBox"
@@ -1106,14 +1124,21 @@ export default function PalioUserMgmntTable({
                   {row[column.dataKey]} {row.last_name}
                 </Typography>
               ) : (
-                <Box sx={{ display: "flex", flexDirection: "column" }}>
-                  {/* <Typography fontSize="15px" fontWeight="500">
-                    +91 {row[column.dataKey]}
-                  </Typography> */}
-                  <Typography fontSize="14px" fontWeight="400">
-                    {row.email}
-                  </Typography>
-                </Box>
+                <Typography
+                  fontSize="14px"
+                  fontWeight="500"
+                  sx={
+                    column.dataKey === "email"
+                      ? { whiteSpace: "normal", overflowWrap: "anywhere" }
+                      : undefined
+                  }
+                >
+                  {column.dataKey !== "phone_number"
+                    ? row[column.dataKey] || "—"
+                    : row.phone_number
+                      ? `+91 ${row.phone_number}`
+                      : "—"}
+                </Typography>
               )}
             </TableCell>
           )

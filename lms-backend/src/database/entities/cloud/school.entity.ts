@@ -17,6 +17,15 @@ export class School {
   @Column()
   name: string;
 
+  @Field({ nullable: true })
+  @Column({ unique: true, nullable: true })
+  school_code?: string;
+
+  // true: the school has no local server and is managed entirely on the cloud
+  @Field()
+  @Column({ type: 'boolean', default: false })
+  cloud_only: boolean;
+
   @Field()
   @Column({ type: 'varchar', default: 'pending' })
   sync_status: string;

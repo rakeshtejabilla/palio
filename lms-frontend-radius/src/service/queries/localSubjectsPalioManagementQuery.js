@@ -7,6 +7,7 @@ export const getAllSubjectsQuery = () => {
             class_id
             subject_id
             name
+            pdf_url
             class_name
             class {
               class_id

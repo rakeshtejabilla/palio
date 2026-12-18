@@ -169,6 +169,17 @@ export class CloudCurriculumService {
     return this.deepTopicRepo.save(deepTopic);
   }
 
+  async findSubjectById(subjectId: number): Promise<CloudSubject | null> {
+    return this.subjectRepo.findOneBy({ id: subjectId });
+  }
+
+  async updateSubjectPdf(subjectId: number, pdfUrl: string | null): Promise<CloudSubject> {
+    const subject = await this.subjectRepo.findOneBy({ id: subjectId });
+    if (!subject) throw new NotFoundException(`Subject with ID ${subjectId} not found`);
+    subject.pdf_url = pdfUrl || null;
+    return this.subjectRepo.save(subject);
+  }
+
   // ----------------- Practice Questions -----------------
   async findAllPracticeQuestions(deepTopicId?: number): Promise<CloudPracticeQuestion[]> {
     const where: any = {};

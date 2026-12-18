@@ -4,6 +4,7 @@ export const createStudentsQuery = (studentsData) => {
     email: "${student.email}",
     first_name: "${student.first_name}",
     last_name: "${student.last_name}",
+    phone_number: "${student.phone_number || ""}",
     password: "${student.password}",
     batch_id: "${student.batch_id}",
     academic_year: "${student.academic_year}"${
@@ -88,7 +89,8 @@ export const createTeacherQuery = (payload) => {
                 email: "${payload.email_id}",
                 password: "${payload.password}",
                 first_name: "${payload.first_name}",
-                last_name: "${payload.last_name}"${classIdsInput}${subjectIdsInput}
+                last_name: "${payload.last_name}",
+                phone_number: "${payload.phone_number || ""}"${classIdsInput}${subjectIdsInput}
         }) {
             user {
                 id
@@ -198,6 +200,7 @@ export const roleLocalUsersQuery = (role) => {
           localUsers(role: "${role}") {
             id
             universal_id
+            login_id
             school {
               id
               name
@@ -231,6 +234,7 @@ export const roleLocalUsersQuery = (role) => {
             email
             first_name
             last_name
+            phone_number
             is_active
             is_verified
             sync_status
@@ -324,6 +328,16 @@ export const assignTeacherCurriculumQuery = (userId, classIds = [], subjectIds =
     }
   `;
 };
+
+export const assignStudentCurriculumQuery = (userId, classIds = [], subjectIds = []) => `
+    mutation {
+      assignStudentCurriculum(
+        user_id: "${userId}"
+        class_ids: [${classIds.join(',')}]
+        subject_ids: [${subjectIds.join(',')}]
+      )
+    }
+  `;
 
 export const getUserEnrollmentsQuery = (userId) => {
   return `

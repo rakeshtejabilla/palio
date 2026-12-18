@@ -50,6 +50,17 @@ export class SchoolResolver {
     return this.ensureServiceAvailable().updateSchool(id, name);
   }
 
+  @Mutation(() => School)
+  @NetworkAccess(NetworkMode.ONLINE)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('superadmin')
+  setSchoolCloudOnly(
+    @Args('id') id: string,
+    @Args('cloudOnly') cloudOnly: boolean,
+  ) {
+    return this.ensureServiceAvailable().setSchoolCloudOnly(id, cloudOnly);
+  }
+
   @Mutation(() => Boolean)
   @NetworkAccess(NetworkMode.ONLINE)
   @UseGuards(JwtAuthGuard, RolesGuard)

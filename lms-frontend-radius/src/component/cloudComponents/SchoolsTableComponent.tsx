@@ -20,6 +20,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
 import DialogActions from '@mui/material/DialogActions';
+import Switch from '@mui/material/Switch';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
 import { blue } from '@mui/material/colors';
@@ -31,11 +32,13 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import SchoolIcon from '@mui/icons-material/School';
 
 import { updateSchoolAPI, deleteSchoolAPI } from '../../service/services/cloud/schoolService';
+import SchoolTypeDialog from './SchoolTypeDialog';
 import { schoolsDataSingleton } from '../../utils/schoolsDataSingleton';
 
 interface SchoolItem {
   id: string;
   name: string;
+  cloud_only?: boolean;
   created_at?: string;
   updated_at?: string;
 }
@@ -63,6 +66,15 @@ const SchoolsTableComponent: React.FC<SchoolsTableProps> = ({
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deletingSchool, setDeletingSchool] = useState<SchoolItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // School whose type is being changed
+  const [typeSchool, setTypeSchool] = useState<SchoolItem | null>(null);
+
+  const handleTypeChanged = async (message: string) => {
+    setTypeSchool(null);
+    showToast(message, 'success');
+    if (getSchoolsAPI) await getSchoolsAPI(true);
+  };
 
   // Toast State
   const [toast, setToast] = useState<{ open: boolean; message: string; severity: 'success' | 'error' | 'warning' | 'info' }>({
@@ -266,6 +278,9 @@ const SchoolsTableComponent: React.FC<SchoolsTableProps> = ({
                 Name
               </TableCell>
               <TableCell sx={{ fontWeight: 600, color: '#1e293b', fontSize: '13px' }}>
+                Mode
+              </TableCell>
+              <TableCell sx={{ fontWeight: 600, color: '#1e293b', fontSize: '13px' }}>
                 Created At
               </TableCell>
               <TableCell sx={{ fontWeight: 600, color: '#1e293b', fontSize: '13px' }}>
@@ -282,7 +297,7 @@ const SchoolsTableComponent: React.FC<SchoolsTableProps> = ({
           <TableBody>
             {isLoading && (
               <TableRow>
-                <TableCell colSpan={5} sx={{ padding: 0 }}>
+                <TableCell colSpan={6} sx={{ padding: 0 }}>
                   <LinearProgress sx={{ width: '100%' }} />
                 </TableCell>
               </TableRow>
@@ -290,7 +305,7 @@ const SchoolsTableComponent: React.FC<SchoolsTableProps> = ({
 
             {!isLoading && filteredSchools.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} align="center" sx={{ py: 6, color: '#94a3b8' }}>
+                <TableCell colSpan={6} align="center" sx={{ py: 6, color: '#94a3b8' }}>
                   No schools found matching criteria
                 </TableCell>
               </TableRow>
@@ -322,6 +337,19 @@ const SchoolsTableComponent: React.FC<SchoolsTableProps> = ({
                         {row.name}
                       </Typography>
                     </Box>
+                  </TableCell>
+
+                  {/* School type */}
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    <Switch
+                      size="small"
+                      checked={!!row.cloud_only}
+                      onChange={() => setTypeSchool(row)}
+                      inputProps={{ 'aria-label': `Cloud mode: ${row.name}` }}
+                    />
+                    <Typography component="span" sx={{ fontSize: '12px', color: '#64748b', ml: 0.5 }}>
+                      {row.cloud_only ? 'Cloud' : 'Local'}
+                    </Typography>
                   </TableCell>
 
                   {/* Created At */}
@@ -370,6 +398,12 @@ const SchoolsTableComponent: React.FC<SchoolsTableProps> = ({
           </TableBody>
         </Table>
       </TableContainer>
+
+      <SchoolTypeDialog
+        school={typeSchool}
+        onClose={() => setTypeSchool(null)}
+        onChanged={handleTypeChanged}
+      />
 
       {/* ── Edit School Dialog ── */}
       <Dialog

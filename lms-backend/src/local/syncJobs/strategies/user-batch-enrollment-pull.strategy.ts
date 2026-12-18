@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { PulledRecord } from '../../../common/services/cloud-api.service';
 import { BaseSyncStrategy, PullResult, PushResult } from './base-sync-strategy';
 import { LocalUserBatchEnrollment } from '../../../database/entities/local/user-batch-enrollment.entity';
 import { User as LocalUser } from '../../../database/entities/local/user.entity';
@@ -57,6 +58,7 @@ export class UserBatchEnrollmentPullStrategy extends BaseSyncStrategy {
         return result;
       }
 
+      const stored: PulledRecord[] = [];
       for (const ce of cloudEnrollments) {
         try {
           const localUser = await localUserRepo.findOne({
@@ -129,6 +131,7 @@ export class UserBatchEnrollmentPullStrategy extends BaseSyncStrategy {
           }
 
           result.processedRecords++;
+          stored.push({ id: ce.id, updated_at: ce.updated_at });
         } catch (err) {
           result.failedRecords++;
           result.errors.push(
@@ -137,6 +140,7 @@ export class UserBatchEnrollmentPullStrategy extends BaseSyncStrategy {
         }
       }
 
+      await this.acknowledgePull('USER_BATCH_ENROLLMENTS', stored);
       await this.updateJobProgress(
         result.processedRecords,
         cloudEnrollments.length,

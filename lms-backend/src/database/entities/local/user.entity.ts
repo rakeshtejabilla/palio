@@ -19,10 +19,6 @@ import { LocalUserDeepTopicSummary } from './user-deep-topic-summary.entity';
 @ObjectType('LocalUser')
 @Index('idx_local_users_updated_at', ['updated_at'])
 @Index('idx_local_users_school_updated', ['school', 'updated_at'])
-@Index('unique_school_email', ['school', 'email'], {
-  unique: true,
-  where: 'school_id IS NOT NULL',
-})
 @Entity({ name: 'users' })
 export class User {
   @Field(() => ID)
@@ -32,6 +28,10 @@ export class User {
   @Field()
   @Column({ unique: true })
   universal_id: string;
+
+  @Field({ nullable: true })
+  @Column({ unique: true, nullable: true })
+  login_id?: string;
 
   @Field(() => School, { nullable: false })
   @ManyToOne(() => School)
@@ -61,6 +61,10 @@ export class User {
   @Field()
   @Column()
   last_name: string;
+
+  @Field({ nullable: true })
+  @Column({ type: 'varchar', nullable: true })
+  phone_number?: string;
 
   @Column()
   password: string;

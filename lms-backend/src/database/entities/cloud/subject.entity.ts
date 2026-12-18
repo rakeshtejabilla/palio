@@ -29,6 +29,11 @@ export class CloudSubject {
   @Column({ type: 'varchar' })
   name: string;
 
+  /** Study PDF for the subject (served from /uploads/subject-pdfs) */
+  @Field({ nullable: true })
+  @Column({ name: 'pdf_url', type: 'varchar', nullable: true })
+  pdf_url?: string;
+
   @Field()
   @CreateDateColumn({
     name: 'created_at',
@@ -55,6 +60,10 @@ export class CloudSubject {
   })
   @JoinColumn({ name: 'class_id' })
   class: CloudClass;
+
+  // Not a DB column: filled by CloudPortalService.getAllSubjects (same as the local entity)
+  @Field(() => String, { nullable: true })
+  class_name?: string;
 
   @Field(() => [CloudTopic], { nullable: true })
   @OneToMany(() => CloudTopic, (topic) => topic.subject)

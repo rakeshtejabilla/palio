@@ -38,10 +38,21 @@ services:
         exec docker-entrypoint.sh postgres
     volumes:
       - pgdata:/var/lib/postgresql/data
+    # For pgAdmin on this machine only (localhost:5434); not reachable from the network.
+    ports:
+      - "127.0.0.1:5434:5432"
     healthcheck:
       # TCP check: during first-time initialisation postgres listens on the
       # unix socket only, so this reports healthy only once it is really ready.
-      test: ["CMD-SHELL", "pg_isready -q -h 127.0.0.1"]
+      # Without -U/-d every check logs: role "root" does not exist.
+      test:
+        - CMD-SHELL
+        - >-
+          if [ "$${IS_LOCAL_SERVER}" = "true" ]; then
+          pg_isready -q -h 127.0.0.1 -U "$${PG_LOCAL_DB_USER:-lmsuser}" -d "$${PG_LOCAL_DB_NAME:-palio_local}";
+          else
+          pg_isready -q -h 127.0.0.1 -U "$${PG_CLOUD_DB_USER:-lmsuser}" -d "$${PG_CLOUD_DB_NAME:-palio_cloud}";
+          fi
       interval: 10s
       timeout: 5s
       retries: 5

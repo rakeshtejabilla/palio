@@ -97,6 +97,7 @@ export class UserController {
     try {
       records = csv.parse(csvString, {
         columns: true,
+        bom: true, // Excel's "CSV UTF-8" format starts with a BOM
         skip_empty_lines: true,
         trim: true,
       });

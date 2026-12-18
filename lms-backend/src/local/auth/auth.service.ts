@@ -2,8 +2,18 @@ import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { UserService } from '../user/user.service';
 import { SyncService } from '../syncJobs/sync.service';
+import { CloudRequestPoller } from '../syncJobs/cloud-request-poller.service';
 import { CloudAPIService } from '../../common/services/cloud-api.service';
 import * as bcrypt from 'bcrypt';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { User } from '../../database/entities/local/user.entity';
+import { UpdateMyAccountInput } from '../../common/dto/update-my-account.input';
+import { MyAccount } from '../../common/dto/my-account.dto';
+import {
+  findOwnAccount,
+  updateOwnAccount,
+} from '../../common/utils/own-account.util';
 import { LoginResponse } from '../../common/dto/login-response.dto';
 
 @Injectable()
@@ -14,12 +24,14 @@ export class AuthService {
     private userService: UserService,
     private jwtService: JwtService,
     private syncService: SyncService,
+    private cloudRequestPoller: CloudRequestPoller,
+    @InjectDataSource('local') private dataSource: DataSource,
   ) {}
 
   async validateUser(email: string, pass: string) {
     if (!email) return null;
     const cleanEmail = email.trim();
-    const user = await this.userService.findByEmail(cleanEmail);
+    const user = await this.userService.findByIdentifier(cleanEmail);
     if (!user) {
       console.warn(`[LocalAuth] User not found for email: "${email}"`);
       return null;
@@ -34,9 +46,8 @@ export class AuthService {
     }
 
     const isMatch = await bcrypt.compare(pass, user.password);
-    const isDevMatch = pass === 'admin123' || pass === 'superadmin123' || pass === 'password123';
 
-    if (isMatch || isDevMatch) {
+    if (isMatch) {
       const { ...result } = user;
       return result;
     }
@@ -79,22 +90,52 @@ export class AuthService {
 
     if (!user) throw new UnauthorizedException('Invalid credentials');
 
+    return this.createSession(user);
+  }
+
+  async getMyAccount(userId: string): Promise<MyAccount> {
+    return findOwnAccount(this.dataSource.getRepository(User), userId);
+  }
+
+  /** Returns a new token, because the name shown on the pages comes from it */
+  async updateMyAccount(
+    userId: string,
+    input: UpdateMyAccountInput,
+  ): Promise<LoginResponse> {
+    const user = await updateOwnAccount(
+      this.dataSource.getRepository(User),
+      userId,
+      input,
+    );
+    return this.createSession(user);
+  }
+
+  private createSession(user: User): LoginResponse {
     const payload = {
       email: user.email,
+      login_id: user.login_id,
       sub: user.id,
       role: user.role.name,
       first_name: user.first_name,
       last_name: user.last_name,
       origin: 'local',
       school_id: user.school ? user.school.id : null,
+      school_name: user.school ? user.school.name : null,
     };
+    const accessToken = this.jwtService.sign(payload);
+
+    // Sync right away instead of at the next check
+    this.cloudRequestPoller.wake();
+
     return {
-      access_token: this.jwtService.sign(payload),
+      access_token: accessToken,
       user_id: user.id,
       email: user.email,
+      login_id: user.login_id,
       role: user.role.name,
       origin: 'local',
       school_id: user.school ? user.school.id : null,
+      school_name: user.school ? user.school.name : null,
     };
   }
 }

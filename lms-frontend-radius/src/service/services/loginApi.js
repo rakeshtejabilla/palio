@@ -12,7 +12,8 @@ import {
   forgotPasswordQuery,
   verifyAccountQuery,
   resetPasswordQuery,
-  userResetPasswordQuery,
+  getMyAccountQuery,
+  updateMyAccountQuery,
 } from "../queries/loginService";
 import axios from "axios";
 
@@ -79,15 +80,25 @@ export const resetPasswordApi = async (payload) => {
   }
 };
 
-export const userResetPasswordApi = async (payload) => {
-  try {
-    const { data } = await axiosInstance.post("/", {
-      query: userResetPasswordQuery(payload),
-    });
-    return data;
-  } catch (error) {
-    throw error;
+export const getMyAccountApi = async () => {
+  const { data } = await axiosInstance.post("/", {
+    query: getMyAccountQuery(),
+  });
+  return data?.data?.getMyAccount;
+};
+
+/** Change the logged-in user's own name, phone number or password */
+export const updateMyAccountApi = async (input) => {
+  const { data } = await axiosInstance.post("/", {
+    query: updateMyAccountQuery(),
+    variables: { input },
+  });
+  const token = data?.data?.updateMyAccount?.access_token;
+  if (!token) {
+    throw new Error(data?.errors?.[0]?.message || "Could not save the changes");
   }
+  // The name shown on the pages comes from the token
+  window.localStorage.setItem("token", token);
 };
 
 export const loginUserAPI = async (payload) => {

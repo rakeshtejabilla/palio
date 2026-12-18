@@ -74,3 +74,40 @@ export const getSyncJobQuery = (id) => {
       }
     `;
 };
+
+// ## Query: answers waiting for analysis (cloud site only)
+export const getAnalysisStatusQuery = () => {
+  return `
+      query {
+        getAnalysisStatus {
+          waiting
+          running
+          cloud_only
+        }
+      }
+    `;
+};
+
+// ## Query: mode of the school (cloud site, all roles)
+export const isSchoolInCloudModeQuery = () => {
+  return `
+      query {
+        isSchoolInCloudMode
+      }
+    `;
+};
+
+// ## Query: automatic push (local server only)
+export const getAutoSyncStatusQuery = () => {
+  return `
+      query {
+        getAutoSyncStatus {
+          connected
+          cloud_mode
+          unsent
+          last_sync_at
+          notices
+        }
+      }
+    `;
+};

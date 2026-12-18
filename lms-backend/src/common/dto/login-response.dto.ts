@@ -19,4 +19,10 @@ export class LoginResponse {
 
   @Field({ nullable: true })
   school_id?: string | null;
+
+  @Field({ nullable: true })
+  login_id?: string;
+
+  @Field({ nullable: true })
+  school_name?: string;
 }

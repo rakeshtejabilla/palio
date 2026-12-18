@@ -1,6 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { byLoginId } from "../../utils/byLoginId";
 import styled from "./DashBoardPalioUserMgmnt.module.css";
 import {
+  Alert,
   Box,
   Button,
   FormControl,
@@ -19,6 +21,8 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import SearchIcon from "@mui/icons-material/Search";
 import PalioUserMgmntTable from "../tableComponent/PalioUserMgmntTable";
+import ViewOnlyInfo from "../cloudComponents/ViewOnlyInfo";
+import { useSchoolStatus } from "../../hooks/useSchoolStatus";
 // import UserMangementTable from "../tableComponent/UserMangementTable";
 import {
   createUser,
@@ -26,6 +30,13 @@ import {
 } from "../../service/services/userManagmentApi";
 import { getAllCourseApi } from "../../service/services/moduleApi";
 import { roleLocalUsersApi } from "../../service/services/localUserApi";
+import {
+  getAllClassesApi,
+  getEnrolledUsersByClassIdApi,
+} from "../../service/services/localClassesPalioManagementApi";
+
+const MY_CLASSES = "my_classes";
+const ALL_STUDENTS = "all_students";
 
 const style = {
   position: "absolute",
@@ -40,11 +51,16 @@ const style = {
 };
 
 const DashBoardPalioUserMgmnt = () => {
+  const { viewOnly, showViewOnlyInfo } = useSchoolStatus();
   const [selectedTab, setSelectedTabItem] = useState("Student");
   const [userData, setUserData] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filteredData, setFilteredData] = useState([]);
   const [searchQuery, setSearchQuery] = useState("");
+
+  // The teacher's own classes: [{ class_id, name, studentIds }]
+  const [classes, setClasses] = useState([]);
+  const [classFilter, setClassFilter] = useState(MY_CLASSES);
+  const [classesError, setClassesError] = useState(false);
 
   const [open, setOpen] = useState(false);
   const [firstName, setFirstName] = useState("");
@@ -54,7 +70,6 @@ const DashBoardPalioUserMgmnt = () => {
   const [role, setRole] = useState("");
   const [password, setPassword] = useState("");
 
-  const [totalStudents, setTotalStudents] = useState(0);
   const [totalTeachers, setTotalTeachers] = useState(0);
 
   const [errors, setErrors] = useState({});
@@ -256,99 +271,83 @@ const DashBoardPalioUserMgmnt = () => {
         const allUsers = res.data.localUsers;
         setUserData(allUsers);
 
-        const studentCount = allUsers.filter(
-          (user) => user.role.name === "student"
-        ).length;
         const teacherCount = allUsers.filter(
           (user) => user.role.name === "teacher"
         ).length;
 
-        setTotalStudents(studentCount);
         setTotalTeachers(teacherCount);
       }
       setLoading(false);
     });
   };
 
-  useEffect(() => {
-    fetchUsersByRole("Student");
-  }, []);
-
-  useEffect(() => {
-    if (userData) {
-      const filtered =
-        selectedTab === "Admin"
-          ? userData
-              .filter((user) => user.role.name === "admin")
-              .sort((a, b) =>
-                a.first_name.localeCompare(b.first_name, undefined, {
-                  sensitivity: "base",
-                })
-              )
-          : selectedTab === "Teacher"
-            ? userData
-                .filter((user) => user.role.name === "teacher")
-                .sort((a, b) =>
-                  a.first_name.localeCompare(b.first_name, undefined, {
-                    sensitivity: "base",
-                  })
-                )
-            : selectedTab === "Student"
-              ? userData
-                  .filter((user) => user.role.name === "student")
-                  .sort((a, b) =>
-                    a.first_name.localeCompare(b.first_name, undefined, {
-                      sensitivity: "base",
-                    })
-                  )
-              : userData;
-
-      setFilteredData(filtered);
-    }
-  }, [selectedTab, userData]);
-
-  // const handleSearch = (query) => {
-  //   setSearchQuery(query);
-
-  //   const filteredData = userData.filter((user) => {
-  //     return (
-  //       user.first_name.toLowerCase().includes(query.toLowerCase()) ||
-  //       user.last_name.toLowerCase().includes(query.toLowerCase()) ||
-  //       user.email_id.toLowerCase().includes(query.toLowerCase()) ||
-  //       user.phone_number.includes(query)
-  //     );
-  //   });
-  //   setFilteredData(filteredData);
-  // };
-
-  const handleSearch = (query) => {
-    setSearchQuery(query);
-
-    if (query.trim() === "") {
-      const sortedData = userData
-        .filter(
-          (user) => user.role.name.toLowerCase() === selectedTab.toLowerCase()
+  const fetchClasses = async () => {
+    try {
+      const res = await getAllClassesApi();
+      if (!res?.data?.getAllClasses) throw new Error("Could not load classes");
+      const withStudents = await Promise.all(
+        res.data.getAllClasses.map(async (cls) => {
+          const enrolled = await getEnrolledUsersByClassIdApi(cls.class_id);
+          const users = enrolled?.data?.getEnrolledUsersByClassId;
+          if (!users) throw new Error("Could not load class students");
+          return { ...cls, studentIds: new Set(users.map((user) => user.id)) };
+        })
+      );
+      setClasses(
+        withStudents.sort((a, b) =>
+          a.name.localeCompare(b.name, undefined, { numeric: true })
         )
-        .sort((a, b) =>
-          a.first_name.localeCompare(b.first_name, undefined, {
-            sensitivity: "base",
-          })
-        );
-
-      setFilteredData(sortedData);
-    } else {
-      const filtered = userData.filter((user) => {
-        return (
-          user.first_name.toLowerCase().includes(query.toLowerCase()) ||
-          user.last_name.toLowerCase().includes(query.toLowerCase()) ||
-          user.email.toLowerCase().includes(query.toLowerCase())
-          // || user.phone_number.includes(query)
-        );
-      });
-
-      setFilteredData(filtered);
+      );
+    } catch (error) {
+      console.error(error);
+      setClassesError(true);
+      setClassFilter(ALL_STUDENTS);
     }
   };
+
+  useEffect(() => {
+    fetchClasses().then(() => fetchUsersByRole("Student"));
+  }, []);
+
+  const filteredData = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
+    return userData
+      .filter((user) => user.role.name === "student")
+      .map((user) => ({
+        ...user,
+        class_names: classes
+          .filter((cls) => cls.studentIds.has(user.id))
+          .map((cls) => cls.name)
+          .join(", "),
+      }))
+      .filter((user) => {
+        if (classFilter === ALL_STUDENTS) return true;
+        if (classFilter === MY_CLASSES) return user.class_names !== "";
+        return classes
+          .find((cls) => cls.class_id === classFilter)
+          ?.studentIds.has(user.id);
+      })
+      .filter(
+        (user) =>
+          !query ||
+          `${user.first_name} ${user.last_name}`.toLowerCase().includes(query) ||
+          user.email?.toLowerCase().includes(query) ||
+          user.login_id?.toLowerCase().includes(query) ||
+          user.phone_number?.includes(query)
+      )
+      .sort(byLoginId);
+  }, [userData, classes, classFilter, searchQuery]);
+
+  const emptyMessage = searchQuery.trim()
+    ? "No students match your search."
+    : classFilter === ALL_STUDENTS
+      ? "There are no students yet."
+      : classes.length === 0
+        ? "You are not assigned to any class yet. Please ask your school admin."
+        : classFilter === MY_CLASSES
+          ? "There are no students in your classes yet."
+          : "There are no students in this class yet.";
 
   return (
     <div className={styled.dashboard_user_mgmnt_conatiner}>
@@ -374,6 +373,7 @@ const DashBoardPalioUserMgmnt = () => {
           </Button>
         </div> */}
       </Box>
+      {showViewOnlyInfo && <ViewOnlyInfo />}
       <div className={styled.dashboard_filter_container}>
         <div className={styled.dashboard_filter_group}>
           {/* {["Student"].map((tab) => (
@@ -409,20 +409,26 @@ const DashBoardPalioUserMgmnt = () => {
             <Typography fontSize="15px" color="#000" fontWeight="600">
               Total Students:{" "}
               <span style={{ color: "#000000", fontWeight: "500" }}>
-                {totalStudents}
+                {filteredData.length}
               </span>
             </Typography>
           </Box>
         </div>
       </div>
+      {classesError && (
+        <Alert severity="error">
+          Your classes could not be loaded, so all students are shown. Please
+          refresh the page.
+        </Alert>
+      )}
       <div className={styled.search_container}>
         <div className={styled.search_container_field}>
           <TextField
             type="text"
-            placeholder="Search User with First or Last Name, Email or Number"
+            placeholder="Search User with Name, Login ID, Email or Number"
             autoComplete="off"
             sx={{ width: "100%" }}
-            onChange={(e) => handleSearch(e.target.value)}
+            onChange={(e) => setSearchQuery(e.target.value)}
             slotProps={{
               input: {
                 endAdornment: (
@@ -434,6 +440,21 @@ const DashBoardPalioUserMgmnt = () => {
             }}
           ></TextField>
         </div>
+        <TextField
+          select
+          label="Class"
+          value={classFilter}
+          onChange={(e) => setClassFilter(e.target.value)}
+          sx={{ width: "240px", flexShrink: 0 }}
+        >
+          <MenuItem value={MY_CLASSES}>All my classes</MenuItem>
+          {classes.map((cls) => (
+            <MenuItem key={cls.class_id} value={cls.class_id}>
+              {cls.name}
+            </MenuItem>
+          ))}
+          {/* <MenuItem value={ALL_STUDENTS}>All students in school</MenuItem> */}
+        </TextField>
         {/* <div>
           <Button variant="outlined" style={{ textTransform: "none" }}>
             Apply Filter
@@ -451,12 +472,18 @@ const DashBoardPalioUserMgmnt = () => {
         >
           <CircularProgress />
         </Box>
+      ) : filteredData.length === 0 ? (
+        <Typography align="center" color="text.secondary" sx={{ py: 8 }}>
+          {emptyMessage}
+        </Typography>
       ) : (
         <PalioUserMgmntTable
           userData={filteredData}
           setUserData={setUserData}
           fetchDataByRole={fetchUsersByRole}
           selectedRole="Student"
+          showClasses
+          viewOnly={viewOnly}
         />
       )}
       <Modal

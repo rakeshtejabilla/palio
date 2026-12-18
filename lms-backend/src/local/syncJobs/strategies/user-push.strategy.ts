@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { BaseSyncStrategy, PushResult, PullResult } from './base-sync-strategy';
+import { BaseSyncStrategy, PushResult, PullResult, sentVersion } from './base-sync-strategy';
 import { User as LocalUser } from '../../../database/entities/local/user.entity';
 
 export class UserPushStrategy extends BaseSyncStrategy {
@@ -71,9 +71,11 @@ export class UserPushStrategy extends BaseSyncStrategy {
         const batchUsers = localUsers.slice(offset, offset + batchSize);
         const payload = batchUsers.map((u) => ({
           universal_id: u.universal_id,
+          login_id: u.login_id,
           email: u.email,
           first_name: u.first_name,
           last_name: u.last_name,
+          phone_number: u.phone_number,
           password: u.password,
           is_active: u.is_active,
           is_verified: u.is_verified,
@@ -98,7 +100,10 @@ export class UserPushStrategy extends BaseSyncStrategy {
 
         for (const u of batchUsers) {
           if (!failedIds.has(u.universal_id)) {
-            await localUserRepo.update({ id: u.id }, { sync_status: 'synced' });
+            await localUserRepo.update(sentVersion(u.id, u.updated_at), {
+              sync_status: 'synced',
+              updated_at: () => 'updated_at',
+            });
           }
         }
 

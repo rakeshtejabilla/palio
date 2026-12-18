@@ -69,7 +69,11 @@ import {
   FileUploadDialog,
 } from './assignDialogs';
 
+import ViewOnlyInfo from "../cloudComponents/ViewOnlyInfo";
+import { useSchoolStatus } from "../../hooks/useSchoolStatus";
+
 export default function PalioTeacherDashBoard() {
+  const { viewOnly, showViewOnlyInfo } = useSchoolStatus();
   const navigate = useNavigate();
   // const getUserName = localStorage?.getItem("userName");
   const [screenLoader, setScreenLoader] = useState(false);
@@ -743,6 +747,7 @@ export default function PalioTeacherDashBoard() {
 
   return (
     <Box className={styled.palio_dashboard_conatiner}>
+      {showViewOnlyInfo && <ViewOnlyInfo />}
       {/* <Box paddingBottom="15px" paddingLeft="5px">
         <Typography variant="h6" fontWeight="600">
           Palio Mangement
@@ -1017,6 +1022,7 @@ export default function PalioTeacherDashBoard() {
                                             </Typography>
                                           </Button> */}
                                           <Button
+                                            disabled={viewOnly}
                                             onClick={() =>
                                               handleAssignToBatchBtn(
                                                 subject?.class_id,
@@ -1042,6 +1048,7 @@ export default function PalioTeacherDashBoard() {
                                           <Divider />
 
                                           <Button
+                                            disabled={viewOnly}
                                             onClick={() =>
                                               handleAssignToBatchBtn(
                                                 subject?.class_id,
@@ -1453,6 +1460,7 @@ export default function PalioTeacherDashBoard() {
                                           justifyContent="space-around"
                                         >
                                           <Button
+                                            disabled={viewOnly}
                                             onClick={() =>
                                               handleAssignTopicToBatchBtn(
                                                 topic.subject_id,
@@ -1478,6 +1486,7 @@ export default function PalioTeacherDashBoard() {
                                           </Button>
                                           <Divider />
                                            <Button
+                                            disabled={viewOnly}
                                             onClick={() =>
                                               handleAssignTopicToBatchBtn(
                                                 topic.subject_id,
@@ -1888,6 +1897,7 @@ export default function PalioTeacherDashBoard() {
                                             justifyContent="space-around"
                                           >
                                             <Button
+                                              disabled={viewOnly}
                                               onClick={() =>
                                                 handleAssignSubTopicToBatchBtn(
                                                   subTopic.topic_id,
@@ -1914,6 +1924,7 @@ export default function PalioTeacherDashBoard() {
 
                                             <Divider />
                                             <Button
+                                              disabled={viewOnly}
                                               onClick={() =>
                                                 handleAssignSubTopicToBatchBtn(
                                                   subTopic.topic_id,
@@ -2403,6 +2414,7 @@ export default function PalioTeacherDashBoard() {
                                             justifyContent="space-around"
                                           >
                                             <Button
+                                              disabled={viewOnly}
                                               onClick={() =>
                                                 handleAssignDeepTopicToBatchBtn(
                                                   deepTopic.sub_topic_id,
@@ -2430,6 +2442,7 @@ export default function PalioTeacherDashBoard() {
                                             <Divider />
 
                                              <Button
+                                              disabled={viewOnly}
                                               onClick={() =>
                                                 handleAssignDeepTopicToBatchBtn(
                                                   deepTopic.sub_topic_id,
@@ -2462,6 +2475,7 @@ export default function PalioTeacherDashBoard() {
                                                 display: "flex",
                                                 justifyContent: "flex-start",
                                               }}
+                                              disabled={viewOnly}
                                               onClick={() => handleOpenUploadDialog("simulation", deepTopic.sub_topic_id, deepTopic.deep_topic_id)}
                                             >
                                               <Typography textTransform="none" fontWeight="600">
@@ -2475,6 +2489,7 @@ export default function PalioTeacherDashBoard() {
                                                 display: "flex",
                                                 justifyContent: "flex-start",
                                               }}
+                                              disabled={viewOnly}
                                               onClick={() => handleOpenUploadDialog("video", deepTopic.sub_topic_id, deepTopic.deep_topic_id)}
                                             >
                                               <Typography textTransform="none" fontWeight="600">

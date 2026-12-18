@@ -6,7 +6,9 @@ import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 
 import {
+  Alert,
   Box,
+  Snackbar,
   TextField,
   Typography,
   Button,
@@ -20,8 +22,20 @@ import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
 import SaveIcon from "@mui/icons-material/Save";
-import { userResetPasswordApi } from "../../service/services/loginApi";
+import {
+  getMyAccountApi,
+  updateMyAccountApi,
+} from "../../service/services/loginApi";
 import { getCurrentUser } from "../../utils/getCurrentUser";
+import { useSchoolStatus } from "../../hooks/useSchoolStatus";
+import ViewOnlyInfo from "../cloudComponents/ViewOnlyInfo";
+
+const FIELD_LABELS = {
+  firstName: "First Name",
+  lastName: "Last Name",
+  email: "Email",
+  mobileNumber: "Mobile Number",
+};
 
 const UserDetailsPage = () => {
   const currentUser = getCurrentUser();
@@ -29,22 +43,25 @@ const UserDetailsPage = () => {
   const [image, setImage] = useState(null);
   const [selectedTab, setSelectedTab] = useState(0);
   const [userDetails, setUserDetails] = useState({
-    firstName: "John",
-    lastName: "Doe",
-    email: "john.doe@example.com",
-    mobileNumber: "123-456-7890",
+    firstName: "",
+    lastName: "",
+    email: "",
+    mobileNumber: "",
   });
 
   const [editMode, setEditMode] = useState({
     firstName: false,
     lastName: false,
-    email: false,
     mobileNumber: false,
   });
-  const [currentPassword, setCurrentPassword] = useState();
-  const [newPassword, setNewPassword] = useState();
-  const [confirmPassword, setConfirmPassword] = useState();
-  const [error, setError] = useState();
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [message, setMessage] = useState(null);
+  const [saving, setSaving] = useState(false);
+  // Saving before that could remove a phone number that was not shown yet
+  const [loaded, setLoaded] = useState(false);
+  const { viewOnly, showViewOnlyInfo } = useSchoolStatus();
   const [showPasswords, setShowPasswords] = useState({
     currentPassword: false,
     newPassword: false,
@@ -55,22 +72,35 @@ const UserDetailsPage = () => {
     newPassword: "",
     confirmPassword: "",
   });
-  const [userId, setUserId] = useState("");
 
   const emailId = currentUser.email;
   const firstName = currentUser.first_name;
   const lastName = currentUser.last_name;
-  const mobileNumber = window.localStorage.getItem("phoneNumber");
 
   useEffect(() => {
-    setUserId(currentUser.sub);
     setUserDetails({
       firstName: firstName,
       lastName: lastName,
       email: emailId,
-      mobileNumber: mobileNumber,
+      mobileNumber: "",
     });
     window.scrollTo(0, 0);
+
+    getMyAccountApi()
+      .then((account) => {
+        if (!account) throw new Error("No account returned");
+        setUserDetails({
+          firstName: account.first_name,
+          lastName: account.last_name,
+          email: account.email,
+          mobileNumber: account.phone_number || "",
+        });
+        setLoaded(true);
+      })
+      .catch((error) => {
+        console.error("Error loading user details:", error);
+        setMessage({ severity: "error", text: "Could not load your details" });
+      });
   }, []);
 
   const handleTogglePasswordVisibility = (field) => {
@@ -115,11 +145,7 @@ const UserDetailsPage = () => {
     document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth" });
   };
   const toggleEditMode = (field) => {
-    if (field !== "email") {
-      setEditMode((prev) => ({ ...prev, [field]: !prev[field] }));
-    } else {
-      alert("Sorry, \nYou cannot change your Email Id");
-    }
+    setEditMode((prev) => ({ ...prev, [field]: !prev[field] }));
   };
   const handleInputChange = (field, value) => {
     setUserDetails((prev) => ({ ...prev, [field]: value }));
@@ -134,6 +160,20 @@ const UserDetailsPage = () => {
   //     setError("Passwords do not match");
   //   }
   // };
+
+  const save = async (input, successText) => {
+    setSaving(true);
+    try {
+      await updateMyAccountApi(input);
+      setMessage({ severity: "success", text: successText });
+      return true;
+    } catch (error) {
+      setMessage({ severity: "error", text: error.message });
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleFormSubmit = async (e) => {
     e.preventDefault();
@@ -173,34 +213,43 @@ const UserDetailsPage = () => {
 
     setPasswordErrors(errors);
 
-    let payload = {
-      user_id: userId,
-      password: confirmPassword,
-      old_password: currentPassword,
-    };
-    let response;
-    if (isValid) {
-      try {
-        response = await userResetPasswordApi(payload);
-      } catch (error) {
-        throw error;
-      } finally {
-        setError(""); // clear top-level error if any
-        // console.log(response);
-      }
-      // console.log("Password reset success:", {
-      //   currentPassword,
-      //   newPassword,
-      //   confirmPassword,
-      // });
+    if (!isValid) return;
+
+    const saved = await save(
+      { current_password: currentPassword, new_password: newPassword },
+      "Password changed"
+    );
+    if (saved) {
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
     }
-    // else {
-    //   setError("Please correct the errors above.");
-    // }
   };
 
-  const handleSaveDetailsButton = () => {
-    // console.log(userDetails, image);
+  const handleSaveDetailsButton = async () => {
+    if (!userDetails.firstName?.trim()) {
+      setMessage({ severity: "error", text: "First name is required" });
+      return;
+    }
+    const phoneNumber = userDetails.mobileNumber.trim();
+    if (phoneNumber && !/^[6-9]\d{9}$/.test(phoneNumber)) {
+      setMessage({
+        severity: "error",
+        text: "Please enter a valid 10-digit phone number",
+      });
+      return;
+    }
+    const saved = await save(
+      {
+        first_name: userDetails.firstName,
+        last_name: userDetails.lastName || "",
+        phone_number: phoneNumber,
+      },
+      "Details saved"
+    );
+    if (saved) {
+      setEditMode({ firstName: false, lastName: false, mobileNumber: false });
+    }
   };
 
   return (
@@ -236,6 +285,8 @@ const UserDetailsPage = () => {
             Last update 3:55pm 21 Sept 2024
           </Typography> */}
         </div>
+
+        {showViewOnlyInfo && <ViewOnlyInfo />}
 
         <Tabs
           value={selectedTab}
@@ -350,9 +401,14 @@ const UserDetailsPage = () => {
                       value={value}
                       onChange={(e) => handleInputChange(key, e.target.value)}
                       disabled={!editMode[key]}
-                      placeholder={key}
+                      label={FIELD_LABELS[key]}
                     />
-                    <IconButton onClick={() => toggleEditMode(key)}>
+                    {/* The email cannot be changed here */}
+                    <IconButton
+                      onClick={() => toggleEditMode(key)}
+                      disabled={viewOnly || !(key in editMode)}
+                      aria-label={`Edit ${FIELD_LABELS[key]}`}
+                    >
                       {editMode[key] ? <SaveIcon /> : <EditIcon />}
                     </IconButton>
                   </div>
@@ -363,6 +419,7 @@ const UserDetailsPage = () => {
                 variant="contained"
                 color="primary"
                 onClick={() => handleSaveDetailsButton()}
+                disabled={saving || viewOnly || !loaded}
                 sx={{
                   width: "100%",
                   height: "50px",
@@ -553,14 +610,6 @@ const UserDetailsPage = () => {
                     },
                   }}
                 />
-                {error && (
-                  <Typography
-                    variant="body2"
-                    style={{ color: "red", marginTop: "5px" }}
-                  >
-                    {error}
-                  </Typography>
-                )}
               </div>
 
               <Button
@@ -578,6 +627,7 @@ const UserDetailsPage = () => {
                   height: "50px",
                 }}
                 onClick={handleFormSubmit}
+                disabled={saving || viewOnly}
               >
                 <Typography variant="h6">Save</Typography>
               </Button>
@@ -585,6 +635,16 @@ const UserDetailsPage = () => {
           </div>
         </div>
       </Box>
+      <Snackbar
+        open={!!message}
+        autoHideDuration={5000}
+        onClose={() => setMessage(null)}
+        anchorOrigin={{ vertical: "top", horizontal: "center" }}
+      >
+        <Alert severity={message?.severity} onClose={() => setMessage(null)}>
+          {message?.text}
+        </Alert>
+      </Snackbar>
       <FooterComponent />
     </>
   );
