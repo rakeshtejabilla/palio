@@ -97,6 +97,16 @@ export const updateCloudUserStatusAPI = async (id, is_active) => {
   return data;
 };
 
+// Returns how many users were deleted
+export const deleteCloudUsersAPI = async (ids) => {
+  const { data } = await cloudAxiosInstance.post("/", {
+    query: `mutation DeleteUsers($ids: [ID!]!) { deleteCloudUsers(ids: $ids) }`,
+    variables: { ids },
+  });
+  if (data?.errors?.length) throw new Error(data.errors[0].message);
+  return data.data.deleteCloudUsers;
+};
+
 export const deleteCloudUserAPI = async (id) => {
   const query = `
     mutation {

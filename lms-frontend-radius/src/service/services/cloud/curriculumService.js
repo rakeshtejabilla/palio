@@ -288,6 +288,16 @@ export const deleteCloudDeepTopicAPI = async (id) => {
   return data;
 };
 
+// Returns how many questions were deleted
+export const deleteCloudPracticeQuestionsAPI = async (ids) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: `mutation DeleteQuestions($ids: [Int!]!) { deleteCloudPracticeQuestions(ids: $ids) }`,
+    variables: { ids: ids.map(Number) },
+  });
+  if (data?.errors?.length) throw new Error(data.errors[0].message);
+  return data.data.deleteCloudPracticeQuestions;
+};
+
 export const deleteCloudPracticeQuestionAPI = async (id) => {
   const { data } = await cloudAxiosInstance.post('/', {
     query: `mutation { deleteCloudPracticeQuestion(id: ${id}) }`,

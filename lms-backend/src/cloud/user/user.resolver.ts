@@ -1,4 +1,4 @@
-import { Resolver, Mutation, Args, Query, Context } from '@nestjs/graphql';
+import { Resolver, Mutation, Args, Query, Context, ID, Int } from '@nestjs/graphql';
 import { UseGuards, Optional, ForbiddenException } from '@nestjs/common';
 import { UserService } from './user.service';
 import { User } from '../../database/entities/cloud/user.entity';
@@ -92,6 +92,17 @@ export class UserResolver {
   @Roles('superadmin')
   async deleteCloudUser(@Args('id') id: string) {
     return this.ensureServiceAvailable().deleteUser(id);
+  }
+
+  /** Returns how many users were deleted */
+  @Mutation(() => Int)
+  @NetworkAccess(NetworkMode.ONLINE)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('superadmin')
+  async deleteCloudUsers(
+    @Args('ids', { type: () => [ID] }) ids: string[],
+  ): Promise<number> {
+    return this.ensureServiceAvailable().deleteUsers(ids);
   }
 
   @Mutation(() => User)

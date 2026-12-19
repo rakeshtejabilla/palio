@@ -348,6 +348,16 @@ export class CloudCurriculumResolver {
     return this.curriculumService.deleteDeepTopic(id);
   }
 
+  /** Returns how many questions were deleted */
+  @Mutation(() => Int, { name: 'deleteCloudPracticeQuestions' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('superadmin')
+  async deletePracticeQuestions(
+    @Args('ids', { type: () => [Int] }) ids: number[],
+  ): Promise<number> {
+    return this.curriculumService.deletePracticeQuestions(ids);
+  }
+
   @Mutation(() => Boolean, { name: 'deleteCloudPracticeQuestion' })
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('superadmin')

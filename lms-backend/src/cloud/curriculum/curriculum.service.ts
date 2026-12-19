@@ -515,6 +515,12 @@ export class CloudCurriculumService {
     return (res.affected ?? 0) > 0;
   }
 
+  async deletePracticeQuestions(ids: number[]): Promise<number> {
+    if (!ids.length) return 0;
+    const res = await this.questionRepo.delete({ id: In(ids) });
+    return res.affected ?? 0;
+  }
+
   async deletePracticeQuestion(id: number): Promise<boolean> {
     const res = await this.questionRepo.delete(id);
     return (res.affected ?? 0) > 0;

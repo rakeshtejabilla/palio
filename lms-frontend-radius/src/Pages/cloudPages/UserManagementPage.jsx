@@ -30,6 +30,7 @@ import {
   Snackbar,
   Alert,
   Tooltip,
+  Checkbox,
 } from "@mui/material";
 import PersonAddAlt1Icon from "@mui/icons-material/PersonAddAlt1";
 import SearchIcon from "@mui/icons-material/Search";
@@ -43,12 +44,14 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import InputAdornment from "@mui/material/InputAdornment";
 
+import BulkDeleteDialog from "./BulkDeleteDialog";
 import { getAllSchoolsAPI } from "../../service/services/cloud/schoolService";
 import {
   getAllUsersAPI,
   createCloudUserAPI,
   updateCloudUserStatusAPI,
   deleteCloudUserAPI,
+  deleteCloudUsersAPI,
   updateCloudUserAPI,
 } from "../../service/services/cloud/userService";
 
@@ -95,6 +98,10 @@ const UserManagementPage = () => {
   const [deleteUserOpen, setDeleteUserOpen] = useState(false);
   const [deletingUser, setDeletingUser] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Select several users and delete them together
+  const [checkedUserIds, setCheckedUserIds] = useState([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
   // Password visibility
   const [showNewPwd, setShowNewPwd] = useState(false);
@@ -252,6 +259,29 @@ const UserManagementPage = () => {
   const isSuperAdmin = (user) =>
     (user.role?.name || "").toLowerCase() === "superadmin";
 
+  // Only users visible with the current filters can be selected and deleted
+  const selectableUsers = filteredUsers.filter((u) => !isSuperAdmin(u));
+  const checkedUsers = selectableUsers.filter((u) => checkedUserIds.includes(u.id));
+
+  const toggleUser = (id) =>
+    setCheckedUserIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+
+  const handleDeleteCheckedUsers = async () => {
+    const ids = checkedUsers.map((u) => u.id);
+    try {
+      const count = await deleteCloudUsersAPI(ids);
+      setUsers((prev) => prev.filter((u) => !ids.includes(u.id)));
+      setCheckedUserIds([]);
+      setToast({ open: true, message: `${count} user(s) deleted`, severity: "success" });
+    } catch (err) {
+      setToast({ open: true, message: `Failed to delete users: ${err.message || err}`, severity: "error" });
+    } finally {
+      setBulkDeleteOpen(false);
+    }
+  };
+
   const getRoleBadge = (roleName) => {
     const r = (roleName || "").toLowerCase();
     if (r === "student") {
@@ -387,11 +417,44 @@ const UserManagementPage = () => {
           </Box>
         </Box>
 
+        {checkedUsers.length > 0 && (
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, px: 2, py: 1, backgroundColor: "#eff6ff" }}>
+            <Typography variant="body2" sx={{ fontWeight: 600, color: "#1e293b" }}>
+              {checkedUsers.length} selected
+            </Typography>
+            <Button
+              size="small"
+              variant="contained"
+              color="error"
+              startIcon={<DeleteOutlineIcon />}
+              onClick={() => setBulkDeleteOpen(true)}
+              sx={{ textTransform: "none", fontWeight: 600 }}
+            >
+              Delete selected
+            </Button>
+            <Button size="small" onClick={() => setCheckedUserIds([])} sx={{ textTransform: "none" }}>
+              Clear
+            </Button>
+          </Box>
+        )}
+
         {/* Table */}
         <TableContainer>
           <Table sx={{ minWidth: 750 }}>
             <TableHead sx={{ backgroundColor: "#f8fafc" }}>
               <TableRow>
+                <TableCell padding="checkbox">
+                  <Checkbox
+                    size="small"
+                    checked={selectableUsers.length > 0 && checkedUsers.length === selectableUsers.length}
+                    indeterminate={checkedUsers.length > 0 && checkedUsers.length < selectableUsers.length}
+                    disabled={selectableUsers.length === 0}
+                    onChange={(e) =>
+                      setCheckedUserIds(e.target.checked ? selectableUsers.map((u) => u.id) : [])
+                    }
+                    inputProps={{ "aria-label": "Select all users" }}
+                  />
+                </TableCell>
                 <TableCell sx={{ fontWeight: 600, color: "#475569", fontSize: "13px" }}>Login ID</TableCell>
                 <TableCell sx={{ fontWeight: 600, color: "#475569", fontSize: "13px" }}>Name</TableCell>
                 <TableCell sx={{ fontWeight: 600, color: "#475569", fontSize: "13px" }}>Email</TableCell>
@@ -405,13 +468,13 @@ const UserManagementPage = () => {
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
+                  <TableCell colSpan={9} align="center" sx={{ py: 6 }}>
                     <CircularProgress size={30} />
                   </TableCell>
                 </TableRow>
               ) : filteredUsers.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} align="center" sx={{ py: 6, color: "#94a3b8" }}>
+                  <TableCell colSpan={9} align="center" sx={{ py: 6, color: "#94a3b8" }}>
                     No users found matching criteria
                   </TableCell>
                 </TableRow>
@@ -420,6 +483,17 @@ const UserManagementPage = () => {
                   const superAdmin = isSuperAdmin(user);
                   return (
                     <TableRow key={user.id} hover sx={{ "& td": { borderBottom: "1px solid #f1f5f9" } }}>
+                      <TableCell padding="checkbox">
+                        {!superAdmin && (
+                          <Checkbox
+                            size="small"
+                            checked={checkedUserIds.includes(user.id)}
+                            onChange={() => toggleUser(user.id)}
+                            inputProps={{ "aria-label": `Select ${user.first_name} ${user.last_name}` }}
+                          />
+                        )}
+                      </TableCell>
+
                       {/* Login ID */}
                       <TableCell sx={{ fontWeight: 600, color: "#0f172a", fontSize: "13px", fontFamily: "monospace" }}>
                         {user.login_id || "—"}
@@ -746,6 +820,14 @@ const UserManagementPage = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <BulkDeleteDialog
+        open={bulkDeleteOpen}
+        what={`${checkedUsers.length} user${checkedUsers.length === 1 ? "" : "s"}`}
+        warning="Their accounts, class and batch places, answers and analytics will be permanently deleted. This cannot be undone."
+        onClose={() => setBulkDeleteOpen(false)}
+        onConfirm={handleDeleteCheckedUsers}
+      />
 
       {/* Toast */}
       <Snackbar open={toast.open} autoHideDuration={4000} onClose={() => setToast({ ...toast, open: false })}>

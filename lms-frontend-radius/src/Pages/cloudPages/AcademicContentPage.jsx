@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Box,
   Typography,
@@ -23,6 +23,8 @@ import {
   FormControl,
   InputLabel,
   Tooltip,
+  Checkbox,
+  FormControlLabel,
 } from "@mui/material";
 import ArrowForwardIosIcon from "@mui/icons-material/ArrowForwardIos";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
@@ -38,6 +40,7 @@ import VideoLibraryIcon from "@mui/icons-material/VideoLibrary";
 import CodeIcon from "@mui/icons-material/Code";
 import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
 import SubjectPdfDialog from "./SubjectPdfDialog";
+import BulkDeleteDialog from "./BulkDeleteDialog";
 
 import {
   getCloudClassesAPI,
@@ -63,6 +66,7 @@ import {
   deleteCloudSubTopicAPI,
   deleteCloudDeepTopicAPI,
   deleteCloudPracticeQuestionAPI,
+  deleteCloudPracticeQuestionsAPI,
   uploadCloudSimulationAPI,
   deleteCloudSimulationAPI,
 } from "../../service/services/cloud/curriculumService";
@@ -82,6 +86,10 @@ const AcademicContentPage = () => {
   const [subtopics, setSubtopics] = useState([]);
   const [deepTopics, setDeepTopics] = useState([]);
   const [questions, setQuestions] = useState([]);
+  const [selectingQuestions, setSelectingQuestions] = useState(false); // shows the checkboxes
+  const [checkedQuestionIds, setCheckedQuestionIds] = useState([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const shownDeepTopicIdRef = useRef(null);
 
   // Loaders & feedback
   const [loading, setLoading] = useState(false);
@@ -210,9 +218,14 @@ const AcademicContentPage = () => {
 
   const handleSelectDeepTopic = async (dt) => {
     setSelectedDeepTopic(dt);
+    // Never show (or select) the questions of the previous deeper topic here
+    if (shownDeepTopicIdRef.current !== dt.id) setQuestions([]);
+    shownDeepTopicIdRef.current = dt.id;
+    stopSelectingQuestions();
 
     try {
       const res = await getCloudPracticeQuestionsAPI(dt.id);
+      if (shownDeepTopicIdRef.current !== dt.id) return;
       setQuestions(res?.data?.cloudPracticeQuestions || []);
     } catch (err) {
       console.error("Error loading questions:", err);
@@ -537,6 +550,31 @@ const AcademicContentPage = () => {
       setToast({ open: true, message: "Item deleted successfully", severity: "success" });
     } catch (err) {
       setToast({ open: true, message: `Error deleting: ${err.message || err}`, severity: "error" });
+    }
+  };
+
+  // Select several questions and delete them together
+  const checkedQuestions = questions.filter((q) => checkedQuestionIds.includes(q.id));
+
+  const stopSelectingQuestions = () => {
+    setSelectingQuestions(false);
+    setCheckedQuestionIds([]);
+  };
+
+  const toggleQuestion = (id) =>
+    setCheckedQuestionIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+
+  const handleDeleteCheckedQuestions = async () => {
+    try {
+      const count = await deleteCloudPracticeQuestionsAPI(checkedQuestions.map((q) => q.id));
+      setToast({ open: true, message: `${count} question(s) deleted`, severity: "success" });
+      handleSelectDeepTopic(selectedDeepTopic);
+    } catch (err) {
+      setToast({ open: true, message: `Error deleting: ${err.message || err}`, severity: "error" });
+    } finally {
+      setBulkDeleteOpen(false);
     }
   };
 
@@ -1356,19 +1394,61 @@ const AcademicContentPage = () => {
                 {questions.length} questions available for this deeper topic
               </Typography>
             </Box>
-            <Button
-              variant="contained"
-              startIcon={<AddIcon />}
-              onClick={() => setQuestionDialog(true)}
-              sx={{
-                textTransform: "none",
-                borderRadius: "8px",
-                backgroundColor: "#2563eb",
-                fontWeight: 600,
-              }}
-            >
-              + ADD QUESTION
-            </Button>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+              {selectingQuestions ? (
+                <>
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        size="small"
+                        checked={questions.length > 0 && checkedQuestions.length === questions.length}
+                        indeterminate={checkedQuestions.length > 0 && checkedQuestions.length < questions.length}
+                        onChange={(e) =>
+                          setCheckedQuestionIds(e.target.checked ? questions.map((q) => q.id) : [])
+                        }
+                      />
+                    }
+                    label="Select all"
+                  />
+                  <Button
+                    variant="contained"
+                    color="error"
+                    startIcon={<DeleteOutlineIcon />}
+                    disabled={checkedQuestions.length === 0}
+                    onClick={() => setBulkDeleteOpen(true)}
+                    sx={{ textTransform: "none", borderRadius: "8px", fontWeight: 600 }}
+                  >
+                    Delete selected ({checkedQuestions.length})
+                  </Button>
+                  <Button onClick={stopSelectingQuestions} sx={{ textTransform: "none" }}>
+                    Cancel
+                  </Button>
+                </>
+              ) : (
+                questions.length > 0 && (
+                  <Button
+                    variant="outlined"
+                    onClick={() => setSelectingQuestions(true)}
+                    sx={{ textTransform: "none", borderRadius: "8px", fontWeight: 600 }}
+                  >
+                    Select
+                  </Button>
+                )
+              )}
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                onClick={() => setQuestionDialog(true)}
+                sx={{
+                  textTransform: "none",
+                  borderRadius: "8px",
+                  backgroundColor: "#2563eb",
+                  fontWeight: 600,
+                }}
+              >
+                + ADD QUESTION
+              </Button>
+            </Box>
           </Box>
 
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2 }}>
@@ -1399,6 +1479,16 @@ const AcademicContentPage = () => {
                       mb: 1.5,
                     }}
                   >
+                    <Box sx={{ display: "flex", alignItems: "center" }}>
+                    {selectingQuestions && (
+                      <Checkbox
+                        size="small"
+                        checked={checkedQuestionIds.includes(q.id)}
+                        onChange={() => toggleQuestion(q.id)}
+                        inputProps={{ "aria-label": `Select question ${idx + 1}` }}
+                        sx={{ p: 0, mr: 1 }}
+                      />
+                    )}
                     <Chip
                       label={q.difficulty_level || "medium"}
                       size="small"
@@ -1420,6 +1510,7 @@ const AcademicContentPage = () => {
                         fontSize: "12px",
                       }}
                     />
+                    </Box>
                     <Box>
                       <IconButton
                         size="small"
@@ -1837,6 +1928,13 @@ const AcademicContentPage = () => {
           {toast.message}
         </Alert>
       </Snackbar>
+      <BulkDeleteDialog
+        open={bulkDeleteOpen}
+        what={`${checkedQuestions.length} question${checkedQuestions.length === 1 ? "" : "s"}`}
+        warning={`They will be permanently deleted from "${selectedDeepTopic?.name}". This cannot be undone.`}
+        onClose={() => setBulkDeleteOpen(false)}
+        onConfirm={handleDeleteCheckedQuestions}
+      />
       <SubjectPdfDialog
         subject={pdfSubject}
         onClose={() => setPdfSubject(null)}

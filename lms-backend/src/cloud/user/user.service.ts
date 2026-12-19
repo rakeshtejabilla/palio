@@ -1,6 +1,11 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+  OnModuleInit,
+} from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { User } from '../../database/entities/cloud/user.entity';
 import { Role } from '../../database/entities/cloud/role.entity';
 import { School } from '../../database/entities/cloud/school.entity';
@@ -294,6 +299,20 @@ export class UserService implements OnModuleInit {
     user.updated_at = new Date();
 
     return this.userRepo.save(user);
+  }
+
+  /** Deletes all of them or none. Super admins are never deleted this way. */
+  async deleteUsers(ids: string[]): Promise<number> {
+    if (!ids.length) return 0;
+    const users = await this.userRepo.find({
+      where: { id: In(ids) },
+      relations: ['role'],
+    });
+    if (users.some((u) => u.role?.name?.toLowerCase() === 'superadmin')) {
+      throw new ForbiddenException('Super admin accounts cannot be deleted');
+    }
+    const result = await this.userRepo.delete({ id: In(ids) });
+    return result.affected ?? 0;
   }
 
   async deleteUser(id: string): Promise<boolean> {
