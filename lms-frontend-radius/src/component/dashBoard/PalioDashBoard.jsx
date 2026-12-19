@@ -15,7 +15,6 @@ import MoreVertIcon from "@mui/icons-material/MoreVert";
 import styled from "./PalioDashBoard.module.css";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
-import FileUploadDialog from "./assignDialogs/FileUploadDialog";
 import theme from "../../theme";
 import { getSubjectImage } from "../../utils/getSubjectImage";
 import maths from "../../../src/assets/palio/maths-subject.png";
@@ -46,7 +45,7 @@ import { getAllSubjectsApi } from "../../service/services/localSubjectsPalioMana
 import { getAllTopicsBySubjectIdApi } from "../../service/services/localTopicsPalioManagementApi";
 import { getAllSubTopicsByTopicIDApi } from "../../service/services/localSubTopicsPalioManagementApi";
 import { getAllDeepTopicsBySubTopicIdApi } from "../../service/services/localDeepTopicsPalioManagementApi";
-import { AssignSubjectToBatchDialog, AssignTopicToBatchDialog, AssignSubTopicToBatchDialog, AssignDeepTopicToBatchDialog } from './assignDialogs';
+import { AssignSubjectToBatchDialog, AssignTopicToBatchDialog, AssignSubTopicToBatchDialog, AssignDeepTopicToBatchDialog, FileViewDialog, SubjectPdfViewDialog } from './assignDialogs';
 
 import ViewOnlyInfo from "../cloudComponents/ViewOnlyInfo";
 import { useSchoolStatus } from "../../hooks/useSchoolStatus";
@@ -121,8 +120,11 @@ export default function PalioDashBoard() {
     actionType: "assign"
   });
 
-  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
-  const [uploadDialogData, setUploadDialogData] = useState({ actionType: "simulation", subTopicId: null, deepTopicId: null });
+  const [filesDialogOpen, setFilesDialogOpen] = useState(false);
+  // Study PDF of the opened subject
+  const [openedSubjectId, setOpenedSubjectId] = useState(null);
+  const [pdfDialogOpen, setPdfDialogOpen] = useState(false);
+  const [filesDialogData, setFilesDialogData] = useState({ actionType: "simulation", subTopicId: null, deepTopicId: null });
 
   const params = useParams();
 
@@ -520,6 +522,7 @@ export default function PalioDashBoard() {
     // console.log(subject_id);
     getAllSubjectTopicsData(subject_id);
     setSelectedSubName(subjectName);
+    setOpenedSubjectId(subject_id);
     setSelectedClsName(class_id);
     setSelectedSubBtn(false);
     setScreenLoader(true);
@@ -752,16 +755,15 @@ export default function PalioDashBoard() {
   };
 
 
-  // Open upload dialog for simulation/video
-  const handleOpenUploadDialog = (actionType, subTopicId, deepTopicId) => {
-    setUploadDialogData({actionType,  subTopicId, deepTopicId });
-    setUploadDialogOpen(true);
+  // Show the simulations/videos of a deeper topic
+  const handleOpenFilesDialog = (actionType, subTopicId, deepTopicId) => {
+    setFilesDialogData({actionType,  subTopicId, deepTopicId });
+    setFilesDialogOpen(true);
   };
 
-  // Close upload dialog
-  const handleCloseUploadDialog = () => {
-    setUploadDialogOpen(false);
-    setUploadDialogData({ actionType: "simulation", subTopicId: null, deepTopicId: null });
+  const handleCloseFilesDialog = () => {
+    setFilesDialogOpen(false);
+    setFilesDialogData({ actionType: "simulation", subTopicId: null, deepTopicId: null });
   };
 
   // const deepSubTopicsToRender =
@@ -1360,25 +1362,30 @@ export default function PalioDashBoard() {
                                             Assign Subject to Batch
                                           </Typography>
                                         </Button>
-                                        {/* <Divider />
+                                        <Divider />
                                         <Button
-                                          // disabled={data.is_published === false}
                                           sx={{
                                             width: "100%",
                                             display: "flex",
                                             justifyContent: "flex-start",
                                           }}
+                                          disabled={viewOnly}
                                           onClick={() =>
-                                            handleUnpublish(data, popupState)
+                                            handleAssignToBatch(
+                                              subject.class_id,
+                                              subject.subject_id,
+                                              subject.name,
+                                              "unassign"
+                                            )
                                           }
                                         >
                                           <Typography
                                             textTransform="none"
                                             fontWeight="600"
                                           >
-                                            Unassign
+                                            UnAssign Subject to Batch
                                           </Typography>
-                                        </Button> */}
+                                        </Button>
                                       </Box>
                                     </Popover>
                                   </div>
@@ -2946,8 +2953,10 @@ export default function PalioDashBoard() {
                                                 display: "flex",
                                                 justifyContent: "flex-start",
                                               }}
-                                              disabled={viewOnly}
-                                              onClick={() => handleOpenUploadDialog("simulation", deepTopic.sub_topic_id, deepTopic.deep_topic_id)}
+                                              onClick={() => {
+                                                popupState.close();
+                                                handleOpenFilesDialog("simulation", deepTopic.sub_topic_id, deepTopic.deep_topic_id);
+                                              }}
                                             >
                                               <Typography textTransform="none" fontWeight="600">
                                                 Simulation
@@ -2960,11 +2969,29 @@ export default function PalioDashBoard() {
                                                 display: "flex",
                                                 justifyContent: "flex-start",
                                               }}
-                                              disabled={viewOnly}
-                                              onClick={() => handleOpenUploadDialog("video", deepTopic.sub_topic_id, deepTopic.deep_topic_id)}
+                                              onClick={() => {
+                                                popupState.close();
+                                                handleOpenFilesDialog("video", deepTopic.sub_topic_id, deepTopic.deep_topic_id);
+                                              }}
                                             >
                                               <Typography textTransform="none" fontWeight="600">
                                                 Video
+                                              </Typography>
+                                            </Button>
+                                            <Divider />
+                                            <Button
+                                              sx={{
+                                                width: "100%",
+                                                display: "flex",
+                                                justifyContent: "flex-start",
+                                              }}
+                                              onClick={() => {
+                                                popupState.close();
+                                                setPdfDialogOpen(true);
+                                              }}
+                                            >
+                                              <Typography textTransform="none" fontWeight="600">
+                                                PDF
                                               </Typography>
                                             </Button>
                                             <Divider />
@@ -3004,13 +3031,22 @@ export default function PalioDashBoard() {
         )}
       </Box>
       
-      <FileUploadDialog
-        open={uploadDialogOpen}
-        onClose={handleCloseUploadDialog}
-        subTopicId={uploadDialogData.subTopicId}
-        deepTopicId={uploadDialogData.deepTopicId}
-        actionType={uploadDialogData.actionType}
-        pageType="admin"
+      <FileViewDialog
+        open={filesDialogOpen}
+        onClose={handleCloseFilesDialog}
+        subTopicId={filesDialogData.subTopicId}
+        deepTopicId={filesDialogData.deepTopicId}
+        actionType={filesDialogData.actionType}
+      />
+      <SubjectPdfViewDialog
+        open={pdfDialogOpen}
+        onClose={() => setPdfDialogOpen(false)}
+        subjectName={selectedSubName}
+        pdfPath={
+          subjectsData?.data?.getAllSubjects?.find(
+            (s) => String(s.subject_id) === String(openedSubjectId)
+          )?.pdf_url
+        }
       />
       {/* Assign Subject to Batch Dialog */}
       <AssignSubjectToBatchDialog

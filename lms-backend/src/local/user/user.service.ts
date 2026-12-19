@@ -1090,6 +1090,27 @@ export class UserService implements OnModuleInit {
     return true;
   }
 
+  /** Deletes teachers and students of the admin's school: all of them or none */
+  async softDeleteUsers(
+    userIds: string[],
+    authUser: AuthenticatedUser,
+  ): Promise<number> {
+    const ids = [...new Set(userIds)];
+    if (!ids.length) return 0;
+    const found = await this.userRepo.count({
+      where: {
+        id: In(ids),
+        school: { id: authUser.school_id },
+        role: { name: In(['teacher', 'student']) },
+      },
+    });
+    if (!authUser.school_id || found !== ids.length) {
+      throw new NotFoundException('Some users were not found in your school');
+    }
+    await this.userRepo.delete({ id: In(ids) });
+    return found;
+  }
+
   async softDeleteUser(
     userId: string,
     authUser: AuthenticatedUser,

@@ -321,6 +321,29 @@ export class CloudSchoolAdminService {
     return true;
   }
 
+  /** Deletes teachers and students of the caller's school: all of them or none */
+  async deleteUsers(
+    userIds: string[],
+    authUser: AuthenticatedUser,
+  ): Promise<number> {
+    await this.portal.assertCloudMode(authUser.school_id);
+    const ids = [...new Set(userIds)];
+    if (!ids.length) return 0;
+    const repo = this.cloudDataSource.getRepository(User);
+    const found = await repo.count({
+      where: {
+        id: In(ids),
+        school: { id: authUser.school_id },
+        role: { name: In(['teacher', 'student']) },
+      },
+    });
+    if (found !== ids.length) {
+      throw new NotFoundException('Some users were not found in your school');
+    }
+    await repo.delete({ id: In(ids) });
+    return found;
+  }
+
   /** A teacher or student of the caller's school */
   private async getSchoolUser(
     userId: string,

@@ -35,6 +35,7 @@ import {
   DialogContentText,
   DialogActions,
   CircularProgress,
+  Checkbox,
 } from "@mui/material";
 import { useState } from "react";
 import {
@@ -43,6 +44,7 @@ import {
   updateUser,
   updateUserPasswordApi,
   softDeleteUserApi,
+  softDeleteUsersApi,
   updateUserActiveApi,
   updateUserInactiveApi,
   updateUserAssignCourseApi,
@@ -69,6 +71,7 @@ import {
 } from "../../service/services/localSubjectsPalioManagementApi";
 import { getCurrentUser } from "../../utils/getCurrentUser";
 import AssignSubjectDialog from "../dashBoard/assignDialogs/AssignSubjectDialog";
+import BulkDeleteDialog from "../../Pages/cloudPages/BulkDeleteDialog";
 
 /** Only the batch the student is in now; promoted (completed) places are history */
 const currentBatches = (row) =>
@@ -244,6 +247,32 @@ export default function UserMangementTable({
       });
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  // Select several users and delete them together. Only users shown with the
+  // current tab, search and filters count as selected.
+  const [checkedIds, setCheckedIds] = useState([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const rowId = (row) => row.id || row.user_id;
+  const checkedSet = new Set(checkedIds);
+  const checkedUsers = (userData || []).filter((row) => checkedSet.has(rowId(row)));
+
+  const toggleChecked = (id) =>
+    setCheckedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+
+  const handleDeleteChecked = async () => {
+    try {
+      const count = await softDeleteUsersApi(checkedUsers.map(rowId));
+      setCheckedIds([]);
+      setToast({ open: true, message: `${count} user(s) deleted`, severity: "success" });
+      (fetchDataByRole || fetchUsersByRole)((selectedRole || "student").toLowerCase());
+    } catch (err) {
+      setToast({ open: true, message: err.message || "Failed to delete users", severity: "error" });
+    } finally {
+      setBulkDeleteOpen(false);
     }
   };
 
@@ -496,6 +525,19 @@ export default function UserMangementTable({
 
     return (
       <TableRow>
+        {!viewOnly && (
+          <TableCell variant="head" style={{ width: 14 }} sx={{ backgroundColor: "#ECECEC" }}>
+            <Checkbox
+              size="small"
+              sx={{ p: 0 }}
+              checked={checkedUsers.length > 0 && checkedUsers.length === userData.length}
+              indeterminate={checkedUsers.length > 0 && checkedUsers.length < userData.length}
+              disabled={!userData?.length}
+              onChange={(e) => setCheckedIds(e.target.checked ? userData.map(rowId) : [])}
+              inputProps={{ "aria-label": "Select all users" }}
+            />
+          </TableCell>
+        )}
         {filteredColumns.map((column) => (
           <TableCell
             key={column.dataKey}
@@ -542,6 +584,17 @@ export default function UserMangementTable({
 
     return (
       <React.Fragment>
+        {!viewOnly && (
+          <TableCell>
+            <Checkbox
+              size="small"
+              sx={{ p: 0 }}
+              checked={checkedSet.has(rowId(row))}
+              onChange={() => toggleChecked(rowId(row))}
+              inputProps={{ "aria-label": `Select ${row.first_name} ${row.last_name}` }}
+            />
+          </TableCell>
+        )}
         {filteredColumns.map((column) =>
           column.dataKey === "" ? (
             <TableCell
@@ -960,7 +1013,27 @@ export default function UserMangementTable({
 
   return (
     <>
-      <Paper style={{ height: "100%", width: "100%" }}>
+      <Paper style={{ height: "100%", width: "100%", display: "flex", flexDirection: "column" }}>
+        {!viewOnly && checkedUsers.length > 0 && (
+          <Box display="flex" alignItems="center" gap={1.5} px={2} py={1} bgcolor="#eff6ff">
+            <Typography fontSize="14px" fontWeight="600">
+              {checkedUsers.length} selected
+            </Typography>
+            <Button
+              size="small"
+              variant="contained"
+              color="error"
+              startIcon={<DeleteOutlineIcon />}
+              onClick={() => setBulkDeleteOpen(true)}
+              sx={{ textTransform: "none" }}
+            >
+              Delete selected
+            </Button>
+            <Button size="small" onClick={() => setCheckedIds([])} sx={{ textTransform: "none" }}>
+              Clear
+            </Button>
+          </Box>
+        )}
         {/* {loading ? (
           <Box
             sx={{
@@ -975,6 +1048,7 @@ export default function UserMangementTable({
         ) : (
         )} */}
         <TableVirtuoso
+          style={{ minHeight: 0 }}
           data={userData}
           components={VirtuosoTableComponents}
           fixedHeaderContent={fixedHeaderContent}
@@ -1147,6 +1221,14 @@ export default function UserMangementTable({
           </Stack>
         </Box>
       </Modal>
+
+      <BulkDeleteDialog
+        open={bulkDeleteOpen}
+        what={`${checkedUsers.length} user${checkedUsers.length === 1 ? "" : "s"}`}
+        warning="Their accounts, class and batch places, answers and analytics will be permanently deleted. This cannot be undone."
+        onClose={() => setBulkDeleteOpen(false)}
+        onConfirm={handleDeleteChecked}
+      />
 
       {/* Delete Confirmation Dialog */}
       <Dialog

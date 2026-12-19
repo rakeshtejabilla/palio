@@ -111,6 +111,17 @@ export class UserResolver {
     return this.service.softDeleteUser(user_id, req.user);
   }
 
+  /** Returns how many users were deleted */
+  @Mutation(() => Int, { name: 'softDeleteUsers' })
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin')
+  async softDeleteUsers(
+    @Args('user_ids', { type: () => [String] }) userIds: string[],
+    @Context('req') req: { user: AuthenticatedUser },
+  ): Promise<number> {
+    return this.service.softDeleteUsers(userIds, req.user);
+  }
+
   @Mutation(() => Boolean)
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('admin')

@@ -13,6 +13,7 @@ import styled from "./PalioStudentDashBoard.module.css";
 import { useEffect, useState } from "react";
 import theme from "../../theme";
 import { getSubjectImage } from "../../utils/getSubjectImage";
+import { uploadUrl } from "../../utils/uploadUrl";
 import PopupState, { bindPopover, bindTrigger } from "material-ui-popup-state";
 import TaskAltOutlinedIcon from "@mui/icons-material/TaskAltOutlined";
 import UnpublishedIcon from "@mui/icons-material/Unpublished";
@@ -223,11 +224,7 @@ export default function PalioStudentDashBoard() {
   //   chemistry: "#E1BEE7",
   // };
 
-  const pdfUrl = subjectPdf
-    ? /^https?:\/\//.test(subjectPdf)
-      ? subjectPdf
-      : `${import.meta.env.VITE_LLM_BACKEND_FETCH_BASE_URL || "http://localhost:3502"}${subjectPdf}`
-    : "";
+  const pdfUrl = uploadUrl(subjectPdf);
 
   const openPdf = () => {
     setShowPdf(true);

@@ -72,6 +72,18 @@ export const removeUser = async (payload) => {
   }
 };
 
+// Returns how many users were deleted
+export const softDeleteUsersApi = async (ids) => {
+  const { data } = await axiosInstance.post("/", {
+    query: `mutation DeleteUsers($ids: [String!]!) { softDeleteUsers(user_ids: $ids) }`,
+    variables: { ids },
+  });
+  if (data?.errors?.length) {
+    throw new Error(data.errors[0]?.message || "Failed to delete users");
+  }
+  return data.data.softDeleteUsers;
+};
+
 export const softDeleteUserApi = async (payload) => {
   try {
     const { data } = await axiosInstance.post("/", {

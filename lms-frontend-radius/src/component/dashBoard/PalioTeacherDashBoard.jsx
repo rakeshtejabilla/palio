@@ -66,7 +66,8 @@ import {
   AssignTopicToBatchDialog,
   AssignSubTopicToBatchDialog,
   AssignDeepTopicToBatchDialog,
-  FileUploadDialog,
+  FileViewDialog,
+  SubjectPdfViewDialog,
 } from './assignDialogs';
 
 import ViewOnlyInfo from "../cloudComponents/ViewOnlyInfo";
@@ -172,8 +173,11 @@ export default function PalioTeacherDashBoard() {
     actionType: "assign"
   });
 
-  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
-  const [uploadDialogData, setUploadDialogData] = useState({ actionType: "simulation", subTopicId: null, deepTopicId: null });
+  const [filesDialogOpen, setFilesDialogOpen] = useState(false);
+  // Study PDF of the opened subject
+  const [openedSubjectId, setOpenedSubjectId] = useState(null);
+  const [pdfDialogOpen, setPdfDialogOpen] = useState(false);
+  const [filesDialogData, setFilesDialogData] = useState({ actionType: "simulation", subTopicId: null, deepTopicId: null });
 
   // const navigateToCreatePalio = () => {
   //   navigate("/create-palio-page");
@@ -310,6 +314,7 @@ export default function PalioTeacherDashBoard() {
     getAllSubjectTopicsData(subject_id);
     setSelectedClsName(class_id);
     setSelectedSubName(subjectName);
+    setOpenedSubjectId(subject_id);
     setSelectedSubBtn(false);
     setScreenLoader(true);
   };
@@ -733,16 +738,15 @@ export default function PalioTeacherDashBoard() {
     });
   };
 
-    // Open upload dialog for simulation/video
-  const handleOpenUploadDialog = (actionType, subTopicId, deepTopicId) => {
-    setUploadDialogData({actionType,  subTopicId, deepTopicId });
-    setUploadDialogOpen(true);
+    // Show the simulations/videos of a deeper topic
+  const handleOpenFilesDialog = (actionType, subTopicId, deepTopicId) => {
+    setFilesDialogData({actionType,  subTopicId, deepTopicId });
+    setFilesDialogOpen(true);
   };
 
-  // Close upload dialog
-  const handleCloseUploadDialog = () => {
-    setUploadDialogOpen(false);
-    setUploadDialogData({ actionType: "simulation", subTopicId: null, deepTopicId: null });
+  const handleCloseFilesDialog = () => {
+    setFilesDialogOpen(false);
+    setFilesDialogData({ actionType: "simulation", subTopicId: null, deepTopicId: null });
   };
 
   return (
@@ -2475,8 +2479,10 @@ export default function PalioTeacherDashBoard() {
                                                 display: "flex",
                                                 justifyContent: "flex-start",
                                               }}
-                                              disabled={viewOnly}
-                                              onClick={() => handleOpenUploadDialog("simulation", deepTopic.sub_topic_id, deepTopic.deep_topic_id)}
+                                              onClick={() => {
+                                                popupState.close();
+                                                handleOpenFilesDialog("simulation", deepTopic.sub_topic_id, deepTopic.deep_topic_id);
+                                              }}
                                             >
                                               <Typography textTransform="none" fontWeight="600">
                                                 Simulation
@@ -2489,11 +2495,29 @@ export default function PalioTeacherDashBoard() {
                                                 display: "flex",
                                                 justifyContent: "flex-start",
                                               }}
-                                              disabled={viewOnly}
-                                              onClick={() => handleOpenUploadDialog("video", deepTopic.sub_topic_id, deepTopic.deep_topic_id)}
+                                              onClick={() => {
+                                                popupState.close();
+                                                handleOpenFilesDialog("video", deepTopic.sub_topic_id, deepTopic.deep_topic_id);
+                                              }}
                                             >
                                               <Typography textTransform="none" fontWeight="600">
                                                 Video
+                                              </Typography>
+                                            </Button>
+                                            <Divider />
+                                            <Button
+                                              sx={{
+                                                width: "100%",
+                                                display: "flex",
+                                                justifyContent: "flex-start",
+                                              }}
+                                              onClick={() => {
+                                                popupState.close();
+                                                setPdfDialogOpen(true);
+                                              }}
+                                            >
+                                              <Typography textTransform="none" fontWeight="600">
+                                                PDF
                                               </Typography>
                                             </Button>
                                             <Divider />
@@ -3121,13 +3145,22 @@ export default function PalioTeacherDashBoard() {
         actionType={deepTopicBatchAssignmentData.actionType}
       />
 
-      <FileUploadDialog
-        open={uploadDialogOpen}
-        onClose={handleCloseUploadDialog}
-        subTopicId={uploadDialogData.subTopicId}
-        deepTopicId={uploadDialogData.deepTopicId}
-        actionType={uploadDialogData.actionType}
-        pageType="teacher"
+      <FileViewDialog
+        open={filesDialogOpen}
+        onClose={handleCloseFilesDialog}
+        subTopicId={filesDialogData.subTopicId}
+        deepTopicId={filesDialogData.deepTopicId}
+        actionType={filesDialogData.actionType}
+      />
+      <SubjectPdfViewDialog
+        open={pdfDialogOpen}
+        onClose={() => setPdfDialogOpen(false)}
+        subjectName={selectedSubName}
+        pdfPath={
+          subjectsData?.getAllSubjects?.find(
+            (s) => String(s.subject_id) === String(openedSubjectId)
+          )?.pdf_url
+        }
       />
     </Box>
   );

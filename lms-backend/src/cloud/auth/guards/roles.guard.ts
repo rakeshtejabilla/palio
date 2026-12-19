@@ -19,8 +19,16 @@ export class RolesGuard implements CanActivate {
     );
     if (!requiredRoles) return true;
 
-    const ctx = GqlExecutionContext.create(context);
-    const user = ctx.getContext().req.user;
+    // REST routes (GET /files, uploads) have no GraphQL arguments
+    let user: any;
+    let args: any;
+    if (context.getType() === 'http') {
+      user = context.switchToHttp().getRequest().user;
+    } else {
+      const ctx = GqlExecutionContext.create(context);
+      user = ctx.getContext().req.user;
+      args = ctx.getArgs();
+    }
 
     if (!user || !user.role) {
       throw new ForbiddenException('User role not found');
@@ -34,8 +42,7 @@ export class RolesGuard implements CanActivate {
     }
 
     // Additional validation for school-specific operations
-    const args = ctx.getArgs();
-    if (user.role === 'admin' && args.input?.school_id) {
+    if (user.role === 'admin' && args?.input?.school_id) {
       // School Admin can only create users in their own school
       if (user.school_id && user.school_id !== args.input.school_id) {
         throw new ForbiddenException(
@@ -44,7 +51,7 @@ export class RolesGuard implements CanActivate {
       }
     }
 
-    if (user.role === 'teacher' && args.input?.school_id) {
+    if (user.role === 'teacher' && args?.input?.school_id) {
       // Teacher can only create students in their own school
       if (user.school_id && user.school_id !== args.input.school_id) {
         throw new ForbiddenException(

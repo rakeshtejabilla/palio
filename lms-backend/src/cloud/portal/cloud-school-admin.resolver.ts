@@ -130,6 +130,18 @@ export class CloudSchoolAdminResolver {
     return this.service.deleteUser(userId, req.user);
   }
 
+  /** Returns how many users were deleted */
+  @Mutation(() => Int, { name: 'softDeleteUsers' })
+  @NetworkAccess(NetworkMode.ONLINE)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin')
+  async softDeleteUsers(
+    @Args('user_ids', { type: () => [String] }) userIds: string[],
+    @Context('req') req: RequestWithUser,
+  ): Promise<number> {
+    return this.service.deleteUsers(userIds, req.user);
+  }
+
   @Mutation(() => Boolean, { name: 'removeUser' })
   @NetworkAccess(NetworkMode.ONLINE)
   @UseGuards(JwtAuthGuard, RolesGuard)
