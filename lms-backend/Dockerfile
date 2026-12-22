@@ -18,11 +18,21 @@ FROM node:20-slim AS production
 
 WORKDIR /app
 
-# Install pg_dump / pg_restore and rclone for automated Google Drive backups & restore
+# Install pg_dump / pg_restore and rclone for automated Google Drive backups & restore.
+# pg_dump must be at least the database's version (postgres:16-alpine), and
+# Debian's own postgresql-client is older, so take version 16 from the
+# PostgreSQL apt repository.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    postgresql-client \
+    ca-certificates curl gnupg \
+  && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    | gpg --dearmor -o /usr/share/keyrings/pgdg.gpg \
+  && . /etc/os-release \
+  && echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] http://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+    > /etc/apt/sources.list.d/pgdg.list \
+  && apt-get update && apt-get install -y --no-install-recommends \
+    postgresql-client-16 \
     rclone \
-    ca-certificates \
+  && apt-get purge -y --auto-remove curl gnupg \
   && rm -rf /var/lib/apt/lists/*
 
 COPY package*.json ./
