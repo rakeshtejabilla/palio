@@ -1,0 +1,4 @@
+# Login files for Google Drive (rclone) and Google Cloud. Never commit them.
+secrets/
+
+

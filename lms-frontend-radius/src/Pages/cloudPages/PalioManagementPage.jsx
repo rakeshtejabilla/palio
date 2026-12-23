@@ -16,6 +16,8 @@ import {
   Chip,
   Paper,
   Divider,
+  Snackbar,
+  Alert,
 } from "@mui/material";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
@@ -38,7 +40,9 @@ import {
   getCloudSubTopicsAPI,
   getCloudDeepTopicsAPI,
   getCloudPracticeQuestionsAPI,
+  exportCloudSubjectAPI,
 } from "../../service/services/cloud/curriculumService";
+import SubjectDetailsDialog from "./SubjectDetailsDialog";
 
 const PalioManagementPage = () => {
   const [classes, setClasses] = useState([]);
@@ -58,6 +62,36 @@ const PalioManagementPage = () => {
 
   // Menu anchor
   const [menuAnchor, setMenuAnchor] = useState(null);
+  const [menuCard, setMenuCard] = useState(null);
+  const [detailsCard, setDetailsCard] = useState(null);
+  const [exporting, setExporting] = useState(null); // { name, loaded }
+  const [toast, setToast] = useState(null);
+
+  const closeMenu = () => setMenuAnchor(null);
+
+  const handleViewDetails = () => {
+    setDetailsCard(menuCard);
+    closeMenu();
+  };
+
+  const handleExport = async () => {
+    const card = menuCard;
+    closeMenu();
+    if (!card || exporting) return;
+    const name = `${card.className} - ${card.name}`;
+    setExporting({ name, loaded: 0 });
+    try {
+      const fileName = await exportCloudSubjectAPI(card.id, (loaded) =>
+        setExporting({ name, loaded }),
+      );
+      setToast({ severity: "success", message: `Downloaded ${fileName}` });
+    } catch (err) {
+      console.error("Export failed:", err);
+      setToast({ severity: "error", message: `Could not export ${name}. Please try again.` });
+    } finally {
+      setExporting(null);
+    }
+  };
 
   useEffect(() => {
     loadAllSubjects();
@@ -296,7 +330,11 @@ const PalioManagementPage = () => {
                       </Button>
                       <IconButton
                         size="small"
-                        onClick={(e) => setMenuAnchor(e.currentTarget)}
+                        aria-label={`More actions for ${card.className} - ${card.name}`}
+                        onClick={(e) => {
+                          setMenuCard(card);
+                          setMenuAnchor(e.currentTarget);
+                        }}
                         sx={{ color: "#94a3b8" }}
                       >
                         <MoreVertIcon fontSize="small" />
@@ -311,11 +349,37 @@ const PalioManagementPage = () => {
           <Menu
             anchorEl={menuAnchor}
             open={Boolean(menuAnchor)}
-            onClose={() => setMenuAnchor(null)}
+            onClose={closeMenu}
           >
-            <MenuItem onClick={() => setMenuAnchor(null)}>View Details</MenuItem>
-            <MenuItem onClick={() => setMenuAnchor(null)}>Export Curriculum</MenuItem>
+            <MenuItem onClick={handleViewDetails}>View Details</MenuItem>
+            <MenuItem onClick={handleExport} disabled={Boolean(exporting)}>
+              Export Curriculum
+            </MenuItem>
           </Menu>
+
+          <SubjectDetailsDialog subject={detailsCard} onClose={() => setDetailsCard(null)} />
+
+          <Snackbar open={Boolean(exporting)} anchorOrigin={{ vertical: "bottom", horizontal: "center" }}>
+            <Alert severity="info" icon={<CircularProgress size={18} />}>
+              Exporting {exporting?.name}
+              {exporting?.loaded ? ` (${(exporting.loaded / 1048576).toFixed(1)} MB)` : ""}…
+            </Alert>
+          </Snackbar>
+
+          <Snackbar
+            open={Boolean(toast) && !exporting}
+            autoHideDuration={toast?.severity === "error" ? null : 5000}
+            onClose={() => setToast(null)}
+            anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+          >
+            {toast ? (
+              <Alert severity={toast.severity} onClose={() => setToast(null)}>
+                {toast.message}
+              </Alert>
+            ) : (
+              <span />
+            )}
+          </Snackbar>
         </Box>
       ) : (
         /* Drill-down View: Topics, Subtopics, Deep Topics, Simulation, Practice Questions */

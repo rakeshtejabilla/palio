@@ -362,3 +362,37 @@ export const createCloudPracticeQuestionAPI = async (input) => {
   }
   return data;
 };
+
+/** Counts and allocated schools of one subject ("View Details") */
+export const getCloudSubjectDetailsAPI = async (subjectId) => {
+  const token = window.localStorage.getItem('token');
+  const baseUrl = import.meta.env.VITE_LLM_BACKEND_FETCH_BASE_URL || 'http://localhost:3500';
+  const { data } = await axios.get(`${baseUrl}/cloud/files/subject-details`, {
+    params: { subject_id: subjectId },
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return data;
+};
+
+/** Downloads one subject's curriculum, questions and files as a zip */
+export const exportCloudSubjectAPI = async (subjectId, onProgress) => {
+  const token = window.localStorage.getItem('token');
+  const baseUrl = import.meta.env.VITE_LLM_BACKEND_FETCH_BASE_URL || 'http://localhost:3500';
+  const res = await axios.get(`${baseUrl}/cloud/files/subject-export`, {
+    params: { subject_id: subjectId },
+    headers: { Authorization: `Bearer ${token}` },
+    responseType: 'blob',
+    onDownloadProgress: (e) => onProgress?.(e.loaded),
+  });
+  const match = /filename="?([^"]+)"?/.exec(res.headers['content-disposition'] || '');
+  const fileName = match ? match[1] : `subject_${subjectId}_curriculum.zip`;
+  const url = URL.createObjectURL(res.data);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return fileName;
+};

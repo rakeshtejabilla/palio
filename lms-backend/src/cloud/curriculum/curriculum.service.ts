@@ -180,6 +180,52 @@ export class CloudCurriculumService {
     return this.subjectRepo.save(subject);
   }
 
+  /**
+   * Everything about one subject, for "View Details" and "Export Curriculum":
+   * its class, topics > sub-topics > deep topics, questions and the schools
+   * it is allocated to. Deleted rows are left out (soft delete).
+   */
+  async getSubjectOverview(subjectId: number) {
+    const subject = await this.subjectRepo.findOne({
+      where: { id: subjectId },
+      relations: ['class'],
+    });
+    if (!subject) throw new NotFoundException(`Subject with ID ${subjectId} not found`);
+
+    const topics = await this.topicRepo.find({
+      where: { subject_id: subjectId },
+      order: { id: 'ASC' },
+    });
+    const topicIds = topics.map((t) => t.id);
+    const subTopics = topicIds.length
+      ? await this.subTopicRepo.find({ where: { topic_id: In(topicIds) }, order: { id: 'ASC' } })
+      : [];
+    const subTopicIds = subTopics.map((s) => s.id);
+    const deepTopics = subTopicIds.length
+      ? await this.deepTopicRepo.find({ where: { sub_topic_id: In(subTopicIds) }, order: { id: 'ASC' } })
+      : [];
+    const deepTopicIds = deepTopics.map((d) => d.id);
+    const questions = deepTopicIds.length
+      ? await this.questionRepo.find({
+          where: { deep_topic_id: In(deepTopicIds) },
+          order: { deep_topic_id: 'ASC', id: 'ASC' },
+        })
+      : [];
+    const blooms = await this.bloomsRepo.find();
+
+    const allocations = await this.allocationRepo.find({
+      where: { subject_id: subjectId, is_active: true },
+      relations: ['school'],
+    });
+    const schools = allocations
+      .map((a) => a.school)
+      .filter((s) => s && !s.deleted_at)
+      .map((s) => ({ id: s.id, name: s.name, school_code: s.school_code ?? null }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    return { subject, topics, subTopics, deepTopics, questions, blooms, schools };
+  }
+
   // ----------------- Practice Questions -----------------
   async findAllPracticeQuestions(deepTopicId?: number): Promise<CloudPracticeQuestion[]> {
     const where: any = {};
