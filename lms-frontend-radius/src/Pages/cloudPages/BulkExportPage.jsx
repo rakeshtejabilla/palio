@@ -318,7 +318,7 @@ const BulkExportPage = () => {
         }
         records = flatList;
       } else if (dataType === "Users") {
-        cols = ["User ID", "First Name", "Last Name", "Email", "Role", "School", "Status", "Joined"];
+        cols = ["User ID", "Login ID", "First Name", "Last Name", "Email", "Role", "School", "Status", "Joined"];
         const res = await getAllUsersAPI();
         let raw = res?.data?.cloudUsers || [];
         if (userRoleFilter !== "all") {
@@ -329,6 +329,7 @@ const BulkExportPage = () => {
         }
         records = raw.map((u) => ({
           "User ID": u.id,
+          "Login ID": u.login_id || "",
           "First Name": u.first_name || "",
           "Last Name": u.last_name || "",
           "Email": u.email || "",
