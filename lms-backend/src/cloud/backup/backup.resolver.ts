@@ -73,7 +73,8 @@ export class CloudBackupResolver {
       running: CloudBackupService.isRunning(),
       schedule: process.env.BACKUP_CRON || '0 2 * * *',
       keep: parseInt(process.env.BACKUP_RETENTION_DAYS || '7', 10),
-      backups: enabled ? await this.backupService.listRemoteBackups() : [],
+      // Listed even when backups are off here, so a test machine can restore one
+      backups: await this.backupService.listRemoteBackups(),
     };
   }
 

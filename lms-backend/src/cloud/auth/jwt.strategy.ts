@@ -5,6 +5,7 @@ import * as dotenv from 'dotenv';
 dotenv.config();
 
 import { jwtBlacklist } from './auth.resolver';
+import { CloudBackupService } from '../backup/backup.service';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -27,6 +28,17 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     const token = authHeader?.replace('Bearer ', '');
     if (token && jwtBlacklist.has(token)) {
       return done(new UnauthorizedException('Token expired'), false);
+    }
+    // After a restore, cloud logins made before it may belong to accounts
+    // that are no longer in the database. School servers sign a new token
+    // for every sync (origin 'local'), so they are not affected.
+    const restoredAt = CloudBackupService.restoredAt;
+    if (
+      restoredAt &&
+      payload.origin !== 'local' &&
+      (!payload.iat || payload.iat * 1000 < restoredAt)
+    ) {
+      return done(new UnauthorizedException('Please log in again'), false);
     }
     return done(null, {
       id: payload.sub,

@@ -1,6 +1,7 @@
 import { Module, DynamicModule, Logger } from '@nestjs/common';
 import { CloudBackupService } from './backup.service';
 import { CloudBackupResolver } from './backup.resolver';
+import { CloudBackupRestoreController } from './backup-restore.controller';
 
 @Module({})
 export class CloudBackupModule {
@@ -16,6 +17,7 @@ export class CloudBackupModule {
     return {
       module: CloudBackupModule,
       providers: [CloudBackupService, CloudBackupResolver],
+      controllers: [CloudBackupRestoreController],
       exports: [CloudBackupService],
     };
   }
