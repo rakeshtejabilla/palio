@@ -23,6 +23,7 @@ import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
 import AccountCircleIcon from "@mui/icons-material/AccountCircle";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import SchoolAndAdminTabs from "../../component/cloudComponents/SchoolAndAdminTabs";
+import BackupPanel from "./BackupPanel";
 
 import { getAllSchoolsAPI } from "../../service/services/cloud/schoolService";
 import { getAllUsersAPI } from "../../service/services/cloud/userService";
@@ -378,6 +379,8 @@ const SuperAdminDashboardPage = () => {
           ))}
         </Grid>
       )}
+
+      <BackupPanel />
 
       {/* Previous Dashboard Version: Schools & Administration Section
       <Box sx={{ mt: 4 }}>

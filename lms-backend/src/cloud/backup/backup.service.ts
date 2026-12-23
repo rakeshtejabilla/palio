@@ -74,6 +74,29 @@ export class CloudBackupService {
    * and enforces retention (default: keep latest 7 backups, delete oldest on 8th).
    */
   async createAndUploadBackup(): Promise<BackupRunResult> {
+    // The daily run and the "Back up now" button must not overlap
+    if (CloudBackupService.running) {
+      return {
+        success: false,
+        deletedOldBackups: [],
+        message: 'A backup is already running. Please wait for it to finish.',
+      };
+    }
+    CloudBackupService.running = true;
+    try {
+      return await this.runBackup();
+    } finally {
+      CloudBackupService.running = false;
+    }
+  }
+
+  private static running = false;
+
+  static isRunning(): boolean {
+    return CloudBackupService.running;
+  }
+
+  private async runBackup(): Promise<BackupRunResult> {
     const deletedOldBackups: string[] = [];
     const tempDir = CloudBackupService.getBackupTempDir();
     fs.mkdirSync(tempDir, { recursive: true });
