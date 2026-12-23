@@ -42,6 +42,8 @@ import {
   getCloudSubTopicsAPI,
   getCloudDeepTopicsAPI,
   getCloudPracticeQuestionsAPI,
+  recordBulkOperationAPI,
+  getBulkOperationLogsAPI,
 } from "../../service/services/cloud/curriculumService";
 import { getAllUsersAPI } from "../../service/services/cloud/userService";
 import { getAllSchoolsAPI } from "../../service/services/cloud/schoolService";
@@ -83,13 +85,38 @@ const BulkExportPage = () => {
 
   useEffect(() => {
     loadInitialData();
-    const saved = localStorage.getItem("palio_cloud_export_history");
-    if (saved) {
-      try {
-        setExportHistory(JSON.parse(saved));
-      } catch (e) {}
-    }
+    loadHistory();
   }, []);
+
+  const loadHistory = async (showToast = false) => {
+    try {
+      setExportHistory(await getBulkOperationLogsAPI("export"));
+      if (showToast) setToast({ open: true, message: "Export history refreshed", severity: "info" });
+    } catch (e) {
+      console.error(e);
+      setToast({ open: true, message: "Could not load the export history.", severity: "error" });
+    }
+  };
+
+  /** What was exported, e.g. "5th class > English" or "Role: student", for the history */
+  const targetLabel = () => {
+    const nameOf = (list, id) => list.find((x) => String(x.id) === String(id))?.name;
+    if (dataType === "Users") {
+      const parts = [];
+      if (userRoleFilter !== "all") parts.push(`Role: ${userRoleFilter}`);
+      if (userSchoolFilter !== "all") parts.push(`School: ${nameOf(schools, userSchoolFilter) || userSchoolFilter}`);
+      return parts.join(", ");
+    }
+    return [
+      nameOf(classes, selectedClass),
+      nameOf(subjects, selectedSubject),
+      nameOf(topics, selectedTopic),
+      nameOf(subtopics, selectedSubtopic),
+      nameOf(deepTopics, selectedDeepTopic),
+    ]
+      .filter(Boolean)
+      .join(" > ");
+  };
 
   const loadInitialData = async () => {
     try {
@@ -393,19 +420,16 @@ const BulkExportPage = () => {
         downloadAnchor.remove();
       }
 
-      // Record to history
-      const newHistoryItem = {
-        id: Date.now(),
-        type: sanitizedType,
+      // Record to the shared history
+      recordBulkOperationAPI({
+        operation: "export",
+        data_type: dataType,
         status: "completed",
-        records: `${previewData.length} records`,
-        format: fileFormat,
-        timestamp: new Date().toLocaleString(),
-      };
-
-      const updatedHist = [newHistoryItem, ...exportHistory];
-      setExportHistory(updatedHist);
-      localStorage.setItem("palio_cloud_export_history", JSON.stringify(updatedHist));
+        record_count: previewData.length,
+        file_name: filename,
+        file_format: fileFormat,
+        target: targetLabel().slice(0, 500) || null,
+      }).then(() => loadHistory());
 
       setExportResult({
         count: previewData.length,
@@ -888,14 +912,11 @@ const BulkExportPage = () => {
               <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "#1e1b4b" }}>
                 Export History
               </Typography>
-              <Tooltip title="Clear History">
+              <Tooltip title="Refresh">
                 <IconButton
                   size="small"
-                  onClick={() => {
-                    localStorage.removeItem("palio_cloud_export_history");
-                    setExportHistory([]);
-                    setToast({ open: true, message: "Export history cleared", severity: "info" });
-                  }}
+                  aria-label="Refresh export history"
+                  onClick={() => loadHistory(true)}
                 >
                   <RefreshIcon sx={{ fontSize: 18, color: "#64748b" }} />
                 </IconButton>
@@ -947,9 +968,21 @@ const BulkExportPage = () => {
                     </Box>
                     <Typography variant="caption" sx={{ color: "#64748b", display: "block" }}>
                       {item.records}
+                      {item.status === "failed" ? " · failed" : ""}
                     </Typography>
+                    {item.target && (
+                      <Typography variant="caption" sx={{ color: "#64748b", display: "block" }}>
+                        {item.target}
+                      </Typography>
+                    )}
+                    {item.error && (
+                      <Typography variant="caption" sx={{ color: "#b91c1c", display: "block" }}>
+                        {item.error}
+                      </Typography>
+                    )}
                     <Typography variant="caption" sx={{ color: "#94a3b8", display: "block", mt: 0.5 }}>
                       {item.timestamp}
+                      {item.by ? ` · ${item.by}` : ""}
                     </Typography>
                   </Paper>
                 ))

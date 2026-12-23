@@ -38,6 +38,8 @@ import {
   createCloudSubTopicAPI,
   createCloudDeepTopicAPI,
   bulkCreateCloudQuestionsAPI,
+  recordBulkOperationAPI,
+  getBulkOperationLogsAPI,
 } from "../../service/services/cloud/curriculumService";
 
 const BulkImportPage = () => {
@@ -67,14 +69,32 @@ const BulkImportPage = () => {
 
   useEffect(() => {
     loadClasses();
-    // Load history from localStorage
-    const saved = localStorage.getItem("palio_cloud_import_history");
-    if (saved) {
-      try {
-        setImportHistory(JSON.parse(saved));
-      } catch (e) {}
-    }
+    loadHistory();
   }, []);
+
+  const loadHistory = async (showToast = false) => {
+    try {
+      setImportHistory(await getBulkOperationLogsAPI("import"));
+      if (showToast) setToast({ open: true, message: "Import history refreshed", severity: "info" });
+    } catch (e) {
+      console.error(e);
+      setToast({ open: true, message: "Could not load the import history.", severity: "error" });
+    }
+  };
+
+  /** e.g. "5th class > English > Chapter 1", for the history */
+  const targetLabel = () => {
+    const nameOf = (list, id) => list.find((x) => String(x.id) === String(id))?.name;
+    return [
+      nameOf(classes, selectedClass),
+      nameOf(subjects, selectedSubject),
+      nameOf(topics, selectedTopic),
+      nameOf(subtopics, selectedSubtopic),
+      nameOf(deepTopics, selectedDeepTopic),
+    ]
+      .filter(Boolean)
+      .join(" > ");
+  };
 
   const loadClasses = async () => {
     try {
@@ -253,14 +273,15 @@ const BulkImportPage = () => {
       const reader = new FileReader();
 
       reader.onload = async (e) => {
+        let importedCount = 0;
+        let totalRows = null;
         try {
           const data = new Uint8Array(e.target.result);
           const workbook = XLSX.read(data, { type: "array" });
           const sheetName = workbook.SheetNames[0];
           const worksheet = workbook.Sheets[sheetName];
           const jsonData = XLSX.utils.sheet_to_json(worksheet);
-
-          let importedCount = 0;
+          totalRows = jsonData.length;
 
           if (dataType === "Practice Questions") {
             const questionsToInsert = jsonData.map((row) => {
@@ -331,17 +352,17 @@ const BulkImportPage = () => {
             }
           }
 
-          const newHistoryItem = {
-            id: Date.now(),
-            type: dataType.toLowerCase().replace(/\s+/g, "-"),
+          await recordBulkOperationAPI({
+            operation: "import",
+            data_type: dataType,
             status: "completed",
-            records: `${importedCount}/${importedCount} records`,
-            timestamp: new Date().toLocaleString(),
-          };
-
-          const updatedHist = [newHistoryItem, ...importHistory];
-          setImportHistory(updatedHist);
-          localStorage.setItem("palio_cloud_import_history", JSON.stringify(updatedHist));
+            record_count: importedCount,
+            total_count: totalRows,
+            file_name: selectedFile.name.slice(0, 255),
+            file_format: (selectedFile.name.split(".").pop() || "").toLowerCase().slice(0, 10),
+            target: targetLabel().slice(0, 500) || null,
+          });
+          loadHistory();
 
           setImportResult({ count: importedCount, type: dataType });
           setActiveStep(2);
@@ -349,6 +370,18 @@ const BulkImportPage = () => {
         } catch (err) {
           console.error(err);
           setToast({ open: true, message: `Import error: ${err}`, severity: "error" });
+          await recordBulkOperationAPI({
+            operation: "import",
+            data_type: dataType,
+            status: "failed",
+            record_count: importedCount,
+            total_count: totalRows,
+            file_name: selectedFile.name.slice(0, 255),
+            file_format: (selectedFile.name.split(".").pop() || "").toLowerCase().slice(0, 10),
+            target: targetLabel().slice(0, 500) || null,
+            error_message: String(err?.message || err).slice(0, 2000),
+          });
+          loadHistory();
         } finally {
           setImporting(false);
         }
@@ -712,11 +745,9 @@ const BulkImportPage = () => {
               </Typography>
               <IconButton
                 size="small"
-                onClick={() => {
-                  localStorage.removeItem("palio_cloud_import_history");
-                  setImportHistory([]);
-                  setToast({ open: true, message: "Import history cleared", severity: "info" });
-                }}
+                aria-label="Refresh import history"
+                title="Refresh"
+                onClick={() => loadHistory(true)}
               >
                 <RefreshIcon sx={{ fontSize: 18, color: "#64748b" }} />
               </IconButton>
@@ -753,10 +784,14 @@ const BulkImportPage = () => {
                     <Chip
                       label={item.status}
                       size="small"
-                      icon={<CheckCircleOutlineIcon sx={{ fontSize: "14px !important", color: "#15803d !important" }} />}
+                      icon={
+                        item.status === "failed" ? undefined : (
+                          <CheckCircleOutlineIcon sx={{ fontSize: "14px !important", color: "#15803d !important" }} />
+                        )
+                      }
                       sx={{
-                        backgroundColor: "#dcfce7",
-                        color: "#15803d",
+                        backgroundColor: item.status === "failed" ? "#fee2e2" : "#dcfce7",
+                        color: item.status === "failed" ? "#b91c1c" : "#15803d",
                         fontWeight: 600,
                         fontSize: "11px",
                         height: 22,
@@ -765,9 +800,21 @@ const BulkImportPage = () => {
                   </Box>
                   <Typography variant="caption" sx={{ color: "#64748b", display: "block" }}>
                     {item.records}
+                    {item.fileName ? ` · ${item.fileName}` : ""}
                   </Typography>
+                  {item.target && (
+                    <Typography variant="caption" sx={{ color: "#64748b", display: "block" }}>
+                      {item.target}
+                    </Typography>
+                  )}
+                  {item.error && (
+                    <Typography variant="caption" sx={{ color: "#b91c1c", display: "block" }}>
+                      {item.error}
+                    </Typography>
+                  )}
                   <Typography variant="caption" sx={{ color: "#94a3b8", display: "block", mt: 0.5 }}>
                     {item.timestamp}
+                    {item.by ? ` · ${item.by}` : ""}
                   </Typography>
                 </Paper>
               ))

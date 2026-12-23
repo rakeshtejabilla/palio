@@ -41,6 +41,7 @@ import {
   getCloudDeepTopicsAPI,
   getCloudPracticeQuestionsAPI,
   exportCloudSubjectAPI,
+  recordBulkOperationAPI,
 } from "../../service/services/cloud/curriculumService";
 import SubjectDetailsDialog from "./SubjectDetailsDialog";
 
@@ -85,8 +86,26 @@ const PalioManagementPage = () => {
         setExporting({ name, loaded }),
       );
       setToast({ severity: "success", message: `Downloaded ${fileName}` });
+      recordBulkOperationAPI({
+        operation: "export",
+        data_type: "Subject Curriculum",
+        status: "completed",
+        record_count: 1,
+        file_name: fileName.slice(0, 255),
+        file_format: "zip",
+        target: name.slice(0, 500),
+      });
     } catch (err) {
       console.error("Export failed:", err);
+      recordBulkOperationAPI({
+        operation: "export",
+        data_type: "Subject Curriculum",
+        status: "failed",
+        record_count: 0,
+        file_format: "zip",
+        target: name.slice(0, 500),
+        error_message: String(err?.message || err).slice(0, 2000),
+      });
       setToast({ severity: "error", message: `Could not export ${name}. Please try again.` });
     } finally {
       setExporting(null);

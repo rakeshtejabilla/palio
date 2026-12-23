@@ -396,3 +396,49 @@ export const exportCloudSubjectAPI = async (subjectId, onProgress) => {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
   return fileName;
 };
+
+/** Saves one Bulk Import / Export run in the shared history (never throws) */
+export const recordBulkOperationAPI = async (input) => {
+  try {
+    const { data } = await cloudAxiosInstance.post('/', {
+      query: `mutation ($input: RecordBulkOperationInput!) {
+        recordBulkOperation(input: $input) { id }
+      }`,
+      variables: { input },
+    });
+    if (data?.errors?.length) console.error('History not saved:', data.errors);
+  } catch (err) {
+    console.error('History not saved:', err);
+  }
+};
+
+/** Shared history, newest first, shaped for the history panels */
+export const getBulkOperationLogsAPI = async (operation, limit = 50) => {
+  const { data } = await cloudAxiosInstance.post('/', {
+    query: `query ($operation: String, $limit: Int) {
+      bulkOperationLogs(operation: $operation, limit: $limit) {
+        id data_type status record_count total_count file_name file_format
+        target error_message user_name created_at
+      }
+    }`,
+    variables: { operation, limit },
+  });
+  if (data?.errors?.length) {
+    throw new Error(data.errors.map((e) => e.message).join('; '));
+  }
+  return (data?.data?.bulkOperationLogs || []).map((l) => ({
+    id: l.id,
+    type: l.data_type,
+    status: l.status,
+    records:
+      l.total_count != null && l.total_count !== l.record_count
+        ? `${l.record_count}/${l.total_count} records`
+        : `${l.record_count} records`,
+    format: l.file_format,
+    fileName: l.file_name,
+    target: l.target,
+    error: l.error_message,
+    by: l.user_name,
+    timestamp: new Date(l.created_at).toLocaleString(),
+  }));
+};
