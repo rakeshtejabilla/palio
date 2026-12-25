@@ -4,10 +4,13 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { CloudBackupService } from './cloud/backup/backup.service';
+import { ensureDatabaseExists } from './config/ensure-database';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const compression = require('compression');
 
 async function bootstrap() {
+  // Create this mode's database if the postgres volume was first set up in the other mode
+  await ensureDatabaseExists();
   // Check if Cloud DB is empty and auto-restore from Google Drive (rclone) before TypeORM initializes
   await CloudBackupService.restoreIfDatabaseEmpty();
   const dynamicModule = await AppModule.forRoot();
