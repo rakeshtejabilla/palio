@@ -39,12 +39,11 @@ Students are grouped into **batches** (a class of one academic year). Admins ass
 ```
 Browser ──► nginx (palio-frontend, :80)
               ├── /            React website (static files)
-              ├── /api/*  ───► NestJS backend (palio-backend, :3502)   "/api" is removed
-              │                  ├── /graphql      GraphQL API (most features)
-              │                  ├── /files...     REST: list and open simulations and videos
-              │                  ├── /cloud/files  REST: super admin uploads
-              │                  └── /uploads/...  stored files
-              └── /content, /videos, /upload ...  ──► video server (server.js, :3001)
+              └── /api/*  ───► NestJS backend (palio-backend, :3502)   "/api" is removed
+                                 ├── /graphql      GraphQL API (most features)
+                                 ├── /files...     REST: list and open simulations and videos
+                                 ├── /cloud/files  REST: super admin uploads
+                                 └── /uploads/...  stored files
 
 NestJS ──► PostgreSQL 16 (palio-database)
        └─► Redis (palio-redis): queue of analysis jobs, cloud only
@@ -115,7 +114,6 @@ The backend also checks for internet when it starts. Cloud features marked `@Net
 | `Pages/localAnalytics`, `component/cloudComponents` | Analytics screens |
 | `service/` | GraphQL queries and API calls |
 | `utils/uploadUrl.js` | Builds the full address of an uploaded file |
-| `server.js` | Small Express server for uploaded simulation content and videos (the `palio-video-server` container) |
 
 ## 5. Configuration
 
@@ -278,7 +276,7 @@ git pull
 docker compose up -d --build
 ```
 
-The database, uploads and videos are kept in volumes. Never run `docker compose down -v`: it deletes them.
+The database and uploads are kept in volumes. Never run `docker compose down -v`: it deletes them.
 
 ## 13. Development
 
@@ -293,7 +291,7 @@ npm run lint
 # frontend
 cd lms-frontend-radius
 npm install
-npm start          # Vite dev server + server.js
+npm run dev        # Vite dev server
 npm run build
 ```
 

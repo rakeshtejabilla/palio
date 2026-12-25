@@ -15,7 +15,7 @@ ARG VITE_LLM_BACKEND_BASE_URL=http://localhost:3502/graphql
 ARG VITE_LLM_CLOUD_BACKEND_BASE_URL=http://localhost:3502/graphql
 ARG VITE_LLM_BACKEND_BASE_URL_REST=http://localhost:3502
 ARG VITE_LLM_BACKEND_FETCH_BASE_URL=http://localhost:3502
-# Empty = same origin (Nginx proxies /content, /videos, /upload... to video-server)
+# Empty = same origin (no separate content server)
 ARG VITE_LLM_BACKEND_BASE_URL_NODE=
 ARG VITE_API_URL=http://localhost:3502
 

@@ -14,7 +14,7 @@ Both use the same code. The setting `IS_LOCAL_SERVER` in `lms-backend/.env` pick
 | Folder | What it is |
 |---|---|
 | `lms-backend/` | NestJS + GraphQL API, PostgreSQL (TypeORM), Redis queue, backups |
-| `lms-frontend-radius/` | React (Vite + MUI) website, served by nginx; also `server.js`, a small video and content server |
+| `lms-frontend-radius/` | React (Vite + MUI) website, served by nginx |
 | `secrets/` | Files the backend reads but git does not keep (rclone config, Google key). Never commit them. |
 | `docker-compose.yml` | Starts everything; it includes the compose files of both folders |
 | `docs/` | Full documentation |
@@ -45,7 +45,6 @@ After a code change, run step 2 again. After changing only `.env`, run `docker c
 |---|---|---|
 | `palio-frontend` | nginx: website, `/api/*` → backend | 80 (public) |
 | `palio-backend` | NestJS API | 3502 (this machine only) |
-| `palio-video-server` | Simulation and video content server | 3001 (internal) |
 | `palio-database` | PostgreSQL 16 | 5434 (this machine only, for pgAdmin) |
 | `palio-redis` | Queue for the analysis jobs (cloud) | internal |
 
@@ -68,7 +67,7 @@ The student summaries can be written by Google Gemini (Vertex AI) on the cloud. 
 
 ```bash
 cd lms-backend && npm install && npm run dev                # API on SERVER_PORT
-cd lms-frontend-radius && npm install && npm start          # website + video server
+cd lms-frontend-radius && npm install && npm run dev        # website
 npm test                                                    # backend unit tests (in lms-backend)
 ```
 

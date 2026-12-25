@@ -42,8 +42,6 @@ import SimulationViewer from "../Pages/radiusSimulationModulesPage/SimulationVie
 import PalioStudentDashBoard from "../component/dashBoard/PalioStudentDashBoard";
 import VideoPlayer from "../Pages/radiusSimulationModulesPage/VideoPlayer";
 import HeatMapAnalytics from "../component/analytics/HeatMapAnalytics";
-import SimulationDashboard from "../component/simulationVideoComponent/SimulationDashboard";
-import VideoDashboard from "../component/simulationVideoComponent/VideoDashboard";
 import CloudLoginPage from "../Pages/cloudPages/CloudLoginPage";
 import CloudDashboardWrapper from "../component/cloudComponents/CloudDashboardWrapper";
 import CloudStudentAnalytics from "../Pages/cloudPages/CloudStudentAnalytics";
@@ -207,22 +205,6 @@ function Routes() {
     { path: "/SimulationViewer/:id", element: <SimulationViewer /> },
     { path: "/VideoPlayer", element: <VideoPlayer /> },
     { path: "/HeatMapAnalytics", element: <HeatMapAnalytics /> },
-    {
-      path: "/simulation-dashboard/:subjectName/:subjectId/:topicId",
-      element: (
-        <RequireAuth>
-          <SimulationDashboard />
-        </RequireAuth>
-      ),
-    },
-    {
-      path: "/video-dashboard/:subjectName/:subjectId/:topicId",
-      element: (
-        <RequireAuth>
-          <VideoDashboard />
-        </RequireAuth>
-      ),
-    },
     {
       path: "/admin",
       element: (
