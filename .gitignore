@@ -1,4 +1,6 @@
 # Login files for Google Drive (rclone) and Google Cloud. Never commit them.
 secrets/
 
-
+# Settings with passwords, in any folder.
+.env
+**/.env
