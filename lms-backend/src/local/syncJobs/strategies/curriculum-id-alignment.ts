@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, DeepPartial, EntityManager, Repository } from 'typeorm';
 
 /**
  * The school server only copies the curriculum from the cloud, so its class,
@@ -257,4 +257,49 @@ export async function setSequences(em: EntityManager | DataSource): Promise<void
          GREATEST((SELECT COALESCE(MAX(${l.pk}), 0) FROM ${l.table}), 1))`,
     );
   }
+}
+
+/*
+ * New curriculum rows must get the cloud's number. TypeORM leaves out a value
+ * given for an auto-numbered key and lets the database pick the next one, so
+ * on an empty school database the copied curriculum got numbers 1, 2, 3...
+ * instead of the cloud's. newRow() + saveRow() insert such rows with their
+ * cloud number; rows that already exist are saved as before.
+ */
+const freshRows = new WeakSet<object>();
+
+/** Like repo.create(), but saveRow() will insert it with its given id */
+export function newRow<T extends object>(repo: Repository<T>, data: DeepPartial<T>): T {
+  const row = repo.create(data);
+  freshRows.add(row);
+  return row;
+}
+
+/** Like repo.save(), but a row made by newRow() keeps its id */
+export async function saveRow<T extends object>(repo: Repository<T>, row: T): Promise<T> {
+  if (!freshRows.has(row)) return repo.save(row);
+  const md = repo.metadata;
+  const pk = md.primaryColumns[0];
+  const id = pk.getEntityValue(row);
+  if (id == null) return repo.save(row);
+
+  const values = new Map<string, unknown>();
+  for (const col of md.columns) {
+    let v = col.getEntityValue(row);
+    if (v === undefined) {
+      if (col.isCreateDate || col.isUpdateDate) v = new Date();
+      else continue;
+    }
+    if (v !== null && (col.type === 'jsonb' || col.type === 'json')) v = JSON.stringify(v);
+    // A foreign key can appear twice (column + relation): keep the first value
+    if (!values.has(col.databaseName)) values.set(col.databaseName, v);
+  }
+  const cols = [...values.keys()];
+  await repo.query(
+    `INSERT INTO ${md.tablePath} (${cols.map((c) => `"${c}"`).join(', ')})
+     VALUES (${cols.map((_, i) => `$${i + 1}`).join(', ')})`,
+    [...values.values()],
+  );
+  freshRows.delete(row);
+  return repo.findOneOrFail({ where: { [pk.propertyName]: id } as any });
 }

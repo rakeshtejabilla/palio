@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
-import { alignCurriculumIds, setSequences } from './curriculum-id-alignment';
+import { alignCurriculumIds, newRow, saveRow, setSequences } from './curriculum-id-alignment';
 import { BaseSyncStrategy, PullResult, PushResult } from './base-sync-strategy';
 import { Class as LocalClass } from '../../../database/entities/local/class.entity';
 import { Subject as LocalSubject } from '../../../database/entities/local/subject.entity';
@@ -70,7 +70,7 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
             where: { id: cc.id },
           });
           if (!localClass) {
-            localClass = localClassRepo.create({
+            localClass = newRow(localClassRepo, {
               id: cc.id,
               name: cc.name,
               school: { id: this.context.schoolId } as any,
@@ -79,7 +79,7 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
             localClass.name = cc.name;
             localClass.school = { id: this.context.schoolId } as any;
           }
-          const savedClass = await localClassRepo.save(localClass);
+          const savedClass = await saveRow(localClassRepo, localClass);
           activeSyncedClassIds.add(savedClass.id);
         } catch (clsErr) {
           this.logger.warn(
@@ -97,7 +97,7 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
               where: { id: cs.class.id },
             });
             if (!localClass) {
-              localClass = localClassRepo.create({
+              localClass = newRow(localClassRepo, {
                 id: cs.class.id,
                 name: cs.class.name,
                 school: { id: this.context.schoolId } as any,
@@ -106,7 +106,7 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
               localClass.name = cs.class.name;
               localClass.school = { id: this.context.schoolId } as any;
             }
-            savedLocalClass = await localClassRepo.save(localClass);
+            savedLocalClass = await saveRow(localClassRepo, localClass);
             activeSyncedClassIds.add(savedLocalClass.id);
             result.totalRecords++;
             result.processedRecords++;
@@ -118,7 +118,7 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
             where: { id: cs.id },
           });
           if (!localSub) {
-            localSub = localSubjectRepo.create({
+            localSub = newRow(localSubjectRepo, {
               id: cs.id,
               name: cs.name,
               class_id: targetClassId,
@@ -129,7 +129,7 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
             localSub.class_id = targetClassId;
             localSub.pdf_url = cs.pdf_url ?? null;
           }
-          const savedLocalSub = await localSubjectRepo.save(localSub);
+          const savedLocalSub = await saveRow(localSubjectRepo, localSub);
           // Same as simulations: keep a copy so students can read it offline
           await this.ensureLocalSimulationFile(cs.pdf_url);
           activeSyncedSubjectIds.add(savedLocalSub.id);
@@ -141,7 +141,7 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
               where: { id: ct.id },
             });
             if (!localTop) {
-              localTop = localTopicRepo.create({
+              localTop = newRow(localTopicRepo, {
                 id: ct.id,
                 name: ct.name,
                 subject_id: savedLocalSub.id,
@@ -150,7 +150,7 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
               localTop.name = ct.name;
               localTop.subject_id = savedLocalSub.id;
             }
-            const savedLocalTop = await localTopicRepo.save(localTop);
+            const savedLocalTop = await saveRow(localTopicRepo, localTop);
             result.totalRecords++;
             result.processedRecords++;
 
@@ -159,7 +159,7 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
                 where: { id: cst.id },
               });
               if (!localSubTop) {
-                localSubTop = localSubTopicRepo.create({
+                localSubTop = newRow(localSubTopicRepo, {
                   id: cst.id,
                   name: cst.name,
                   topic_id: savedLocalTop.id,
@@ -168,7 +168,7 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
                 localSubTop.name = cst.name;
                 localSubTop.topic_id = savedLocalTop.id;
               }
-              const savedLocalSubTop = await localSubTopicRepo.save(localSubTop);
+              const savedLocalSubTop = await saveRow(localSubTopicRepo, localSubTop);
               result.totalRecords++;
               result.processedRecords++;
 
@@ -177,7 +177,7 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
                   where: { id: cdt.id },
                 });
                 if (!localDeepTop) {
-                  localDeepTop = localDeepTopicRepo.create({
+                  localDeepTop = newRow(localDeepTopicRepo, {
                     id: cdt.id,
                     name: cdt.name,
                     sub_topic_id: savedLocalSubTop.id,
@@ -189,7 +189,7 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
                   localDeepTop.simulation_url = cdt.simulation_url;
                 }
                 const savedLocalDeepTop =
-                  await localDeepTopicRepo.save(localDeepTop);
+                  await saveRow(localDeepTopicRepo, localDeepTop);
                 await this.ensureLocalSimulationFile(cdt.simulation_url);
                 result.totalRecords++;
                 result.processedRecords++;
@@ -199,7 +199,7 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
                     where: { id: cq.id },
                   });
                   if (!localQ) {
-                    localQ = localQuestionRepo.create({
+                    localQ = newRow(localQuestionRepo, {
                       id: cq.id,
                       deep_topic_id: savedLocalDeepTop.id,
                       blooms_id: cq.blooms_id,
@@ -219,7 +219,7 @@ export class CurriculumPullStrategy extends BaseSyncStrategy {
                     localQ.difficulty_level = cq.difficulty_level;
                     localQ.blooms_id = cq.blooms_id;
                   }
-                  await localQuestionRepo.save(localQ);
+                  await saveRow(localQuestionRepo, localQ);
                   result.totalRecords++;
                   result.processedRecords++;
                 }
