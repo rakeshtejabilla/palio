@@ -401,7 +401,7 @@ const LoginComponent = ({ handelSignUpLoginRoute }) => {
           sx={{ height: "65px" }}
           id="emailId"
           label="Login ID*"
-          placeholder="e.g. GW-S0001 (super admin: email)"
+          placeholder="e.g. AB-S0001 "
           fullWidth={true}
           slotProps={{
             input: {
