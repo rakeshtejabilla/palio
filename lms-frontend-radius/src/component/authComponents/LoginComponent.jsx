@@ -400,7 +400,8 @@ const LoginComponent = ({ handelSignUpLoginRoute }) => {
         <TextField
           sx={{ height: "65px" }}
           id="emailId"
-          label="Email Id*"
+          label="Login ID*"
+          placeholder="e.g. GW-S0001 (super admin: email)"
           fullWidth={true}
           slotProps={{
             input: {

@@ -263,6 +263,11 @@ export class UserService implements OnModuleInit {
     return users.map((user) => this.transformUserToSimplifiedResponse(user));
   }
 
+  /**
+   * The account someone is logging in to. School admins, teachers and
+   * students log in with their login ID only; only a super admin (who has no
+   * login ID, and normally only exists on the cloud) may use an email.
+   */
   async findByIdentifier(identifier: string): Promise<User | null> {
     if (!identifier) return null;
     const clean = identifier.trim();
@@ -278,7 +283,8 @@ export class UserService implements OnModuleInit {
 
     if (byLoginId) return byLoginId;
 
-    return this.findByEmail(clean);
+    const byEmail = await this.findByEmail(clean);
+    return byEmail?.role?.name === 'superadmin' ? byEmail : null;
   }
 
   async findByEmail(email: string): Promise<User | null> {

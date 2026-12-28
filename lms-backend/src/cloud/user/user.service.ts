@@ -226,6 +226,11 @@ export class UserService implements OnModuleInit {
     return this.userRepo.save(user);
   }
 
+  /**
+   * The account someone is logging in to. School admins, teachers and
+   * students log in with their login ID only; the super admin (who has no
+   * login ID) logs in with their email.
+   */
   async findByIdentifier(identifier: string): Promise<User | null> {
     if (!identifier) return null;
     const clean = identifier.trim();
@@ -244,6 +249,7 @@ export class UserService implements OnModuleInit {
       .leftJoinAndSelect('user.role', 'role')
       .leftJoinAndSelect('user.school', 'school')
       .where('LOWER(user.email) = LOWER(:email)', { email: clean })
+      .andWhere("role.name = 'superadmin'")
       .getOne();
   }
 
@@ -350,6 +356,9 @@ export class UserService implements OnModuleInit {
       is_active: true,
       is_verified: true,
     });
-    return this.userRepo.save(user);
+    const saved = await this.userRepo.save(user);
+    // School accounts log in with a login ID: give one now, not at the next restart
+    if (school && role.name !== 'superadmin') await this.backfillLoginIds();
+    return (await this.userRepo.findOneBy({ id: saved.id })) ?? saved;
   }
 }

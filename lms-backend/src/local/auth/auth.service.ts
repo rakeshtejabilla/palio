@@ -32,6 +32,10 @@ export class AuthService {
     if (!email) return null;
     const cleanEmail = email.trim();
     const user = await this.userService.findByIdentifier(cleanEmail);
+    // A school account typed its email: say what to use instead
+    if (!user && cleanEmail.includes('@') && (await this.userService.findByEmail(cleanEmail))) {
+      throw new UnauthorizedException('Please log in with your login ID, not your email.');
+    }
     if (!user) {
       console.warn(`[LocalAuth] User not found for email: "${email}"`);
       return null;
@@ -79,12 +83,16 @@ export class AuthService {
             cloudAuth.role,
             cloudAuth.access_token,
           );
-          user = await this.userService.findByEmail(cleanEmail);
+          // The person may have typed a login ID instead of an email
+          user = await this.userService.findByIdentifier(cleanEmail);
         }
       } catch (err) {
         this.logger.warn(
           `[LocalAuth] Cloud bootstrap login skipped/failed for ${cleanEmail}: ${err.message}`,
         );
+        if (/log in with your login ID/i.test(err.message ?? '')) {
+          throw new UnauthorizedException('Please log in with your login ID, not your email.');
+        }
       }
     }
 

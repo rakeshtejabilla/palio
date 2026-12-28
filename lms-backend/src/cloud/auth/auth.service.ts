@@ -22,10 +22,14 @@ export class AuthService {
   ) {}
 
   async validateUser(identifier: string, pass: string) {
-    const user =
-      (await this.userService.findByIdentifier(identifier)) ||
-      (await this.userService.findByEmail(identifier));
-    if (!user) return null;
+    const user = await this.userService.findByIdentifier(identifier);
+    if (!user) {
+      // A school account typed its email: say what to use instead
+      if (identifier?.includes('@') && (await this.userService.findByEmail(identifier.trim()))) {
+        throw new UnauthorizedException('Please log in with your login ID, not your email.');
+      }
+      return null;
+    }
 
     if (user.deleted_at) {
       throw new UnauthorizedException('This account has been deleted.');
