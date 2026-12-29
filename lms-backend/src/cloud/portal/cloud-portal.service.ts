@@ -36,6 +36,7 @@ import { E_Verdict } from '../../local/user-question-stats/enums/verdict.enum';
 import { SubmitAnswerInputData } from '../../local/user-question-stats/dto/submit-answer-input-data.input';
 import { SubmitAnswersResponse } from '../../local/user-question-stats/dto/submit-answers-response.dto';
 import { LocalUsersResponse } from '../../local/user/dto/local-users-response.dto';
+import { cached } from '../cache/cloud-cache';
 
 @Injectable()
 export class CloudPortalService {
@@ -48,10 +49,12 @@ export class CloudPortalService {
   // ─── School type ───────────────────────────────────────────────────────────
 
   async isCloudOnly(schoolId: string): Promise<boolean> {
-    const school = await this.cloudDataSource
-      .getRepository(CloudSchool)
-      .findOne({ where: { id: schoolId } });
-    return !!school?.cloud_only;
+    return cached(`school:cloud-only:${schoolId}`, 60, async () => {
+      const school = await this.cloudDataSource
+        .getRepository(CloudSchool)
+        .findOne({ where: { id: schoolId } });
+      return !!school?.cloud_only;
+    });
   }
 
   /**
@@ -68,6 +71,74 @@ export class CloudPortalService {
 
   // ─── Classes & Curriculum (school-isolated via allocations & enrollments) ──
 
+  // Many students open the same lists all day: they come from a short cache
+  // (see cloud-cache.ts), so a change shows within a minute.
+
+  private allocatedSubjectIds(schoolId: string): Promise<number[]> {
+    return cached(`alloc:subjects:${schoolId}`, 60, async () =>
+      (
+        await this.cloudDataSource
+          .getRepository(CloudSchoolSubjectAllocation)
+          .find({ where: { school_id: schoolId, is_active: true } })
+      ).map((a) => a.subject_id),
+    );
+  }
+
+  private allocatedClassIds(schoolId: string): Promise<number[]> {
+    return cached(`alloc:classes:${schoolId}`, 60, async () =>
+      (
+        await this.cloudDataSource
+          .getRepository(CloudSchoolClassAllocation)
+          .find({ where: { school_id: schoolId, is_active: true } })
+      ).map((a) => a.class_id),
+    );
+  }
+
+  /** This user's current enrollment rows (classes, subjects and topics assigned) */
+  private currentEnrollments(userId: string, schoolId: string): Promise<
+    Array<Pick<CloudUserClassEnrollment, 'class_id' | 'subject_id' | 'topic_id' | 'sub_topic_id' | 'deep_topic_id'>>
+  > {
+    return cached(`enroll:${schoolId}:${userId}`, 60, async () =>
+      (
+        await this.cloudDataSource.getRepository(CloudUserClassEnrollment).find({
+          where: { user_id: userId, school_id: schoolId, is_current: true },
+          select: ['class_id', 'subject_id', 'topic_id', 'sub_topic_id', 'deep_topic_id'],
+        })
+      ).map((e) => ({
+        class_id: e.class_id,
+        subject_id: e.subject_id,
+        topic_id: e.topic_id,
+        sub_topic_id: e.sub_topic_id,
+        deep_topic_id: e.deep_topic_id,
+      })),
+    );
+  }
+
+  /** Every subject with its class, in id order */
+  private allSubjects(): Promise<any[]> {
+    return cached('cur:subjects', 60, async () =>
+      (
+        await this.cloudDataSource
+          .getRepository(CloudSubject)
+          .find({ relations: ['class'], order: { id: 'ASC' } })
+      ).map((s) => ({ ...s, class_name: s.class?.name || null })),
+    );
+  }
+
+  /** deep topic id -> subject id, for every deep topic */
+  private deepTopicSubjects(): Promise<Record<number, number>> {
+    return cached('cur:deeptopic-subject', 60, async () => {
+      const rows: Array<{ id: number; subject_id: number }> = await this.cloudDataSource.query(
+        `SELECT dt.deep_topic_id AS id, t.subject_id
+           FROM deep_topics dt
+           JOIN sub_topics st ON st.sub_topic_id = dt.sub_topic_id
+           JOIN topics t ON t.topic_id = st.topic_id
+          WHERE dt.deleted_at IS NULL AND st.deleted_at IS NULL AND t.deleted_at IS NULL`,
+      );
+      return Object.fromEntries(rows.map((r) => [Number(r.id), Number(r.subject_id)]));
+    });
+  }
+
   /** Allocated to the school and, for teachers/students, assigned to them */
   async visibleSubjectIds(user: any): Promise<number[]> {
     return (await this.getAllSubjects(user)).map((s) => s.id);
@@ -75,11 +146,7 @@ export class CloudPortalService {
 
   /** Subjects of every class this user is in (for the assign dialog) */
   async getSubjectsOfUserClasses(userId: string, user: any): Promise<any[]> {
-    const enrollments = await this.cloudDataSource
-      .getRepository(CloudUserClassEnrollment)
-      .find({
-        where: { user_id: userId, school_id: user.school_id, is_current: true },
-      });
+    const enrollments = await this.currentEnrollments(userId, user.school_id);
     const classIds = new Set(enrollments.map((e) => e.class_id));
     const subjects = await this.getAllSubjects({ ...user, role: 'admin' });
     return subjects.filter((s) => classIds.has(s.class_id));
@@ -116,38 +183,23 @@ export class CloudPortalService {
     column: 'topic_id' | 'sub_topic_id' | 'deep_topic_id',
   ): Promise<(id: number) => boolean> {
     if (user.role !== 'student') return () => true;
-    const rows = await this.cloudDataSource
-      .getRepository(CloudUserClassEnrollment)
-      .find({
-        where: {
-          user_id: user.sub,
-          school_id: user.school_id,
-          is_current: true,
-        },
-      });
+    const rows = await this.currentEnrollments(user.sub, user.school_id);
     const ids = new Set(rows.map((r) => r[column]));
     return (id) => ids.has(id);
   }
 
   async getAllClasses(user: any): Promise<CloudClass[]> {
-    const allocRepo = this.cloudDataSource.getRepository(CloudSchoolClassAllocation);
     const classRepo = this.cloudDataSource.getRepository(CloudClass);
-    const enrollRepo = this.cloudDataSource.getRepository(CloudUserClassEnrollment);
 
     if (!user.school_id) {
       return classRepo.find({ order: { id: 'ASC' } });
     }
 
-    const allocations = await allocRepo.find({
-      where: { school_id: user.school_id, is_active: true },
-    });
-    const allocatedClassIds = allocations.map((a) => a.class_id);
+    const allocatedClassIds = await this.allocatedClassIds(user.school_id);
     if (!allocatedClassIds.length) return [];
 
     if (user.role === 'teacher' || user.role === 'student') {
-      const enrollments = await enrollRepo.find({
-        where: { user_id: user.sub, school_id: user.school_id, is_current: true },
-      });
+      const enrollments = await this.currentEnrollments(user.sub, user.school_id);
       const enrolledClassIds = [
         ...new Set(enrollments.map((e) => e.class_id).filter(Boolean) as number[]),
       ];
@@ -163,88 +215,77 @@ export class CloudPortalService {
   }
 
   async getAllSubjects(user: any): Promise<any[]> {
-    const allocRepo = this.cloudDataSource.getRepository(CloudSchoolSubjectAllocation);
-    const subjectRepo = this.cloudDataSource.getRepository(CloudSubject);
-    const enrollRepo = this.cloudDataSource.getRepository(CloudUserClassEnrollment);
+    const all = await this.allSubjects();
+    if (!user.school_id) return all.map((s) => ({ ...s }));
 
-    let subjects: CloudSubject[];
-    if (!user.school_id) {
-      subjects = await subjectRepo.find({ relations: ['class'], order: { id: 'ASC' } });
-    } else {
-      const allocations = await allocRepo.find({
-        where: { school_id: user.school_id, is_active: true },
-      });
-      const subjectIds = allocations.map((a) => a.subject_id);
-      if (!subjectIds.length) return [];
+    const subjectIds = await this.allocatedSubjectIds(user.school_id);
+    if (!subjectIds.length) return [];
 
-      if (user.role === 'student' || user.role === 'teacher') {
-        const enrollments = await enrollRepo.find({
-          where: { user_id: user.sub, school_id: user.school_id, is_current: true },
-        });
-        const enrolledSubjectIds = [
-          ...new Set(enrollments.map((e) => e.subject_id).filter(Boolean) as number[]),
-        ];
-        const allowed = subjectIds.filter((id) => enrolledSubjectIds.includes(id));
-        if (!allowed.length) return [];
-        subjects = await subjectRepo.find({
-          where: { id: In(allowed) },
-          relations: ['class'],
-          order: { id: 'ASC' },
-        });
-      } else {
-        subjects = await subjectRepo.find({
-          where: { id: In(subjectIds) },
-          relations: ['class'],
-          order: { id: 'ASC' },
-        });
-      }
+    let allowed = new Set(subjectIds);
+    if (user.role === 'student' || user.role === 'teacher') {
+      const enrollments = await this.currentEnrollments(user.sub, user.school_id);
+      const enrolled = new Set(enrollments.map((e) => e.subject_id).filter(Boolean));
+      allowed = new Set(subjectIds.filter((id) => enrolled.has(id)));
+      if (!allowed.size) return [];
     }
-
-    return subjects.map((s) => ({
-      ...s,
-      class_name: s.class?.name || null,
-    }));
+    return all.filter((s) => allowed.has(s.id)).map((s) => ({ ...s }));
   }
 
   async getAllTopicsBySubjectId(subjectId: number, user: any): Promise<CloudTopic[]> {
     const subjectIds = await this.visibleSubjectIds(user);
-    const rows = await this.cloudDataSource.getRepository(CloudTopic).find({
-      where: { subject_id: subjectId, subject: { id: In(subjectIds) } },
-      order: { id: 'ASC' },
-    });
+    if (!subjectIds.includes(subjectId)) return [];
+    const rows = await cached(`cur:topics:${subjectId}`, 60, () =>
+      this.cloudDataSource.getRepository(CloudTopic).find({
+        where: { subject_id: subjectId },
+        order: { id: 'ASC' },
+      }),
+    );
     const assigned = await this.isAssigned(user, 'topic_id');
     return rows.filter((row) => assigned(row.id));
   }
 
   async getAllSubTopicsByTopicId(topicId: number, user: any): Promise<CloudSubTopic[]> {
     const subjectIds = await this.visibleSubjectIds(user);
-    const rows = await this.cloudDataSource.getRepository(CloudSubTopic).find({
-      where: { topic_id: topicId, topic: { subject_id: In(subjectIds) } },
-      order: { id: 'ASC' },
-    });
+    const rows = await cached(`cur:subtopics:${topicId}`, 60, async () =>
+      (
+        await this.cloudDataSource.getRepository(CloudSubTopic).find({
+          where: { topic_id: topicId },
+          relations: ['topic'],
+          order: { id: 'ASC' },
+        })
+      ).map(({ topic, ...st }) => ({ ...st, subject_id: topic?.subject_id })),
+    );
     const assigned = await this.isAssigned(user, 'sub_topic_id');
-    return rows.filter((row) => assigned(row.id));
+    return rows
+      .filter((row) => subjectIds.includes(row.subject_id) && assigned(row.id))
+      .map(({ subject_id, ...st }) => st as CloudSubTopic);
   }
 
   async getAllDeepTopicsBySubTopicId(subTopicId: number, user: any): Promise<CloudDeepTopic[]> {
     const subjectIds = await this.visibleSubjectIds(user);
-    const rows = await this.cloudDataSource.getRepository(CloudDeepTopic).find({
-      where: { sub_topic_id: subTopicId, subTopic: { topic: { subject_id: In(subjectIds) } } },
-      order: { id: 'ASC' },
-    });
+    const rows = await cached(`cur:deeptopics:${subTopicId}`, 60, () =>
+      this.cloudDataSource.getRepository(CloudDeepTopic).find({
+        where: { sub_topic_id: subTopicId },
+        order: { id: 'ASC' },
+      }),
+    );
+    const subjectOf = await this.deepTopicSubjects();
     const assigned = await this.isAssigned(user, 'deep_topic_id');
-    return rows.filter((row) => assigned(row.id));
+    return rows.filter((row) => subjectIds.includes(subjectOf[row.id]) && assigned(row.id));
   }
 
   async getPracticeQuestions(deepTopicId: number, user: any): Promise<CloudPracticeQuestion[]> {
-    const deepTopics = await this.getAllDeepTopics(user);
+    const subjectIds = await this.visibleSubjectIds(user);
+    const subjectOf = await this.deepTopicSubjects();
     const assigned = await this.isAssigned(user, 'deep_topic_id');
-    if (!deepTopics.some((d) => d.id === deepTopicId) || !assigned(deepTopicId)) {
+    if (!subjectIds.includes(subjectOf[deepTopicId]) || !assigned(deepTopicId)) {
       return [];
     }
-    return this.cloudDataSource
-      .getRepository(CloudPracticeQuestion)
-      .find({ where: { deep_topic_id: deepTopicId }, order: { id: 'ASC' } });
+    return cached(`cur:questions:${deepTopicId}`, 60, () =>
+      this.cloudDataSource
+        .getRepository(CloudPracticeQuestion)
+        .find({ where: { deep_topic_id: deepTopicId }, order: { id: 'ASC' } }),
+    );
   }
 
   // ─── Quiz submission ───────────────────────────────
@@ -282,11 +323,18 @@ export class CloudPortalService {
     const level = leftEarly ? last?.blooms_id || 1 : nextLevel(verdict, last);
 
     for (const item of inputData) {
+      // The question and deep topic come from the curriculum cache when they are
+      // there (the student has just loaded them), else from the database
       const pq = item.practice_question_id
-        ? await pqRepo.findOne({ where: { id: item.practice_question_id } })
+        ? ((await cached(`cur:questions:${item.deep_topic_id}`, 60, () =>
+            pqRepo.find({ where: { deep_topic_id: item.deep_topic_id }, order: { id: 'ASC' } }),
+          )).find((q) => q.id === item.practice_question_id) ??
+          (await pqRepo.findOne({ where: { id: item.practice_question_id } })))
         : null;
       const dt = item.deep_topic_id
-        ? await dtRepo.findOne({ where: { id: item.deep_topic_id } })
+        ? await cached(`cur:deeptopic:${item.deep_topic_id}`, 60, () =>
+            dtRepo.findOne({ where: { id: item.deep_topic_id } }),
+          )
         : null;
 
       const stat = statsRepo.create({
@@ -318,7 +366,9 @@ export class CloudPortalService {
           ? E_Verdict.PASSED
           : E_Verdict.FAILED;
       }
-      await statsRepo.save(stat);
+      // A new row with its id already set: insert it straight away (save() would
+      // first look the id up, an extra database round trip per answer)
+      await statsRepo.insert(stat);
     }
 
     // Analysis starts when an admin or teacher clicks Push

@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
 import { School } from '../../database/entities/cloud/school.entity';
 import { CreateSchoolInput } from './dto/create-school.input';
+import { forget } from '../cache/cloud-cache';
 import { generateUniqueSchoolCode } from '../../common/utils/login-id.util';
 
 @Injectable()
@@ -77,7 +78,10 @@ export class SchoolService implements OnModuleInit {
     this.logger.log(
       `School "${school.name}" is now ${cloudOnly ? 'cloud only' : 'local + cloud'}`,
     );
-    return this.repo.save(school);
+    const saved = await this.repo.save(school);
+    // Answers on the cloud are allowed or refused by this: apply it at once
+    await forget(`school:cloud-only:${id}`);
+    return saved;
   }
 
   /** Record counts, to compare with the local server before switching */

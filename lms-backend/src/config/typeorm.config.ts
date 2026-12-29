@@ -28,6 +28,9 @@ export const typeOrmConfigCloud: DataSourceOptions = {
   entities: ['dist/database/entities/cloud/*.entity{.ts,.js}'],
   migrations: ['dist/migrations/cloud/*{.ts,.js}'],
   synchronize: true,
+  // Database connections the cloud backend may use at once (TypeORM's default
+  // is 10, which made requests queue when many students were online)
+  extra: { max: +(process.env.PG_CLOUD_DB_POOL_SIZE || 20) },
   ssl:
     process.env.PG_CLOUD_DB_SSL === 'true'
       ? {
