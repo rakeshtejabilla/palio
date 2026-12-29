@@ -8,6 +8,8 @@ import * as path from 'path';
 const archiver = require('archiver');
 import * as AdmZip from 'adm-zip';
 import { Client } from 'pg';
+import { isLocked, tryLock, unlock } from '../cache/cloud-cache';
+import { isJobRunner, restartBackend } from '../../cluster';
 
 const execFileAsync = promisify(execFile);
 
@@ -70,6 +72,10 @@ export class CloudBackupService {
     if (process.env.IS_LOCAL_SERVER === 'true') return;
     if (process.env.BACKUP_ENABLED !== 'true') return;
 
+    // Every backend process gets this timer; only the job runner (one chosen
+    // process, see cluster.ts) makes the backup. Works without Redis.
+    if (!isJobRunner()) return;
+
     this.logger.log('⏰ Starting scheduled daily cloud backup...');
     const res = await this.createAndUploadBackup();
     if (res.success) {
@@ -84,26 +90,45 @@ export class CloudBackupService {
    * and enforces retention (default: keep latest 7 backups, delete oldest on 8th).
    */
   async createAndUploadBackup(): Promise<BackupRunResult> {
-    // The daily run and the "Back up now" button must not overlap
-    if (CloudBackupService.running) {
+    // The daily run and the "Back up now" button must not overlap, in this
+    // or any other backend process
+    if (!(await CloudBackupService.begin())) {
       return {
         success: false,
         deletedOldBackups: [],
         message: 'A backup is already running. Please wait for it to finish.',
       };
     }
-    CloudBackupService.running = true;
     try {
       return await this.runBackup();
     } finally {
-      CloudBackupService.running = false;
+      await CloudBackupService.end();
     }
   }
 
   private static running = false;
+  private static lockToken: string | null = null;
 
-  static isRunning(): boolean {
-    return CloudBackupService.running;
+  /** Takes the backup/restore lock shared by all backend processes */
+  private static async begin(): Promise<boolean> {
+    if (CloudBackupService.running) return false;
+    const token = await tryLock('backup', 6 * 3600);
+    if (!token) return false;
+    CloudBackupService.running = true;
+    CloudBackupService.lockToken = token;
+    return true;
+  }
+
+  private static async end(): Promise<void> {
+    CloudBackupService.running = false;
+    const token = CloudBackupService.lockToken;
+    CloudBackupService.lockToken = null;
+    if (token) await unlock('backup', token);
+  }
+
+  /** Whether a backup or restore is running in any backend process */
+  static async isRunning(): Promise<boolean> {
+    return CloudBackupService.running || (await isLocked('backup'));
   }
 
   private async runBackup(): Promise<BackupRunResult> {
@@ -293,10 +318,10 @@ export class CloudBackupService {
    * every table is rebuilt and old cloud logins end.
    */
   async restoreFromUpload(zipPath: string, by: string): Promise<RestoreResult> {
-    if (CloudBackupService.running) {
+    if (!(await CloudBackupService.begin())) {
+      fs.rmSync(zipPath, { force: true });
       return { success: false, message: 'A backup or restore is already running. Please wait for it to finish.' };
     }
-    CloudBackupService.running = true;
     const tempDir = CloudBackupService.getBackupTempDir();
     const extractDir = path.join(tempDir, `restore_upload_${Date.now()}`);
     try {
@@ -364,9 +389,10 @@ export class CloudBackupService {
       await CloudBackupService.logRestore(path.basename(zipPath), by);
 
       // 6. Restart, so the server starts cleanly on the restored data
+      // (with several backend processes, all of them restart)
       setTimeout(() => {
         this.logger.warn('Restarting after restore...');
-        process.exit(0);
+        restartBackend();
       }, 1500);
 
       return {
@@ -381,7 +407,7 @@ export class CloudBackupService {
     } finally {
       fs.rmSync(extractDir, { recursive: true, force: true });
       fs.rmSync(zipPath, { force: true });
-      CloudBackupService.running = false;
+      await CloudBackupService.end();
     }
   }
 
@@ -390,7 +416,7 @@ export class CloudBackupService {
    * to the server, then restored exactly like an uploaded file.
    */
   async restoreFromDrive(fileName: string, by: string): Promise<RestoreResult> {
-    if (CloudBackupService.running) {
+    if (await CloudBackupService.isRunning()) {
       return { success: false, message: 'A backup or restore is already running. Please wait for it to finish.' };
     }
     const remote = process.env.RCLONE_REMOTE;

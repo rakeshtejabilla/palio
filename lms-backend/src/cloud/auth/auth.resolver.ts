@@ -5,6 +5,7 @@ import { UseGuards, Optional, ForbiddenException } from '@nestjs/common';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CloudResolver } from '../../common/decorators/resolver-type.decorator';
 import { NetworkAccess, NetworkMode } from '../../common/guards/network.guard';
+import { markLoggedOut } from '../cache/cloud-cache';
 
 // In-memory JWT blacklist (for demo; use Redis/DB for prod)
 export const jwtBlacklist = new Set<string>();
@@ -41,6 +42,8 @@ export class AuthResolver {
     if (!authHeader) return false;
     const token = authHeader.replace('Bearer ', '');
     jwtBlacklist.add(token);
+    // Other backend processes must refuse it too
+    await markLoggedOut(token, req.user?.exp);
     return true;
   }
 }

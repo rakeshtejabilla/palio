@@ -70,7 +70,7 @@ export class CloudBackupResolver {
     const enabled = process.env.BACKUP_ENABLED === 'true';
     return {
       enabled,
-      running: CloudBackupService.isRunning(),
+      running: await CloudBackupService.isRunning(),
       schedule: process.env.BACKUP_CRON || '0 2 * * *',
       keep: parseInt(process.env.BACKUP_RETENTION_DAYS || '7', 10),
       // Listed even when backups are off here, so a test machine can restore one

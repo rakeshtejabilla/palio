@@ -54,7 +54,7 @@ export class CloudPortalService {
         .getRepository(CloudSchool)
         .findOne({ where: { id: schoolId } });
       return !!school?.cloud_only;
-    });
+    }, { shared: true });
   }
 
   /**

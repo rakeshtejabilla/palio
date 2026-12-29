@@ -5,14 +5,19 @@ import { AppModule } from './app.module';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { CloudBackupService } from './cloud/backup/backup.service';
 import { ensureDatabaseExists } from './config/ensure-database';
+import { isWorker, runPrimary, workerCount } from './cluster';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const compression = require('compression');
 
-async function bootstrap() {
+/** One-time steps before any server process starts */
+async function prepare() {
   // Create this mode's database if the postgres volume was first set up in the other mode
   await ensureDatabaseExists();
   // Check if Cloud DB is empty and auto-restore from Google Drive (rclone) before TypeORM initializes
   await CloudBackupService.restoreIfDatabaseEmpty();
+}
+
+async function bootstrap() {
   const dynamicModule = await AppModule.forRoot();
   const app = await NestFactory.create<NestExpressApplication>(dynamicModule, {
     logger: ['error', 'warn', 'log', 'debug', 'verbose'],
@@ -60,4 +65,15 @@ async function bootstrap() {
   await app.listen(portNumber || 3500, '0.0.0.0');
   new Logger('backend').log(`Server is listening at ${portNumber || 3500}`);
 }
-bootstrap();
+// One process per CPU in cloud mode (BACKEND_WORKERS); see cluster.ts
+async function main() {
+  const workers = workerCount();
+  if (workers <= 1) {
+    await prepare();
+    return bootstrap();
+  }
+  if (isWorker()) return bootstrap();
+  await prepare();
+  runPrimary(workers);
+}
+main();
